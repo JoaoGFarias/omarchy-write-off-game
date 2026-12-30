@@ -59,4 +59,14 @@ test('the edge of the map, to the metre', () => {
 });
 test('of two ways that are as short, the same one is taken as before', () => {
   assert.equal(String(C.route(C.buildCity(44), 33, 61)), '33,34,35,36,37,26,27,28,39,50,61');
+  assert.deepEqual(C.route(cities[0], 1, 0), [1, 0]);
+});
+test('halfway between two streets, the first is the nearest', () => {
+  const city = cities[0], a = C.crossing(city, 0), b = C.crossing(city, 1), c = C.crossing(city, city.xs.length);
+  assert.equal(C.nearestCrossing(city, (a.x + b.x) / 2, a.z), 0); assert.equal(C.nearestCrossing(city, a.x, (a.z + c.z) / 2), 0);
+  assert.equal(C.nearestCrossing(city, (a.x + b.x) / 2 - 0.1, a.z), 0); assert.equal(C.nearestCrossing(city, (a.x + b.x) / 2 + 0.1, a.z), 1);
+});
+test('each lane runs two metres to the right of the middle of its street', () => {
+  const city = cities[0], p = C.crossing(city, 0);
+  assert.deepEqual([0, 1, 2, 3].map(way => { const { x, z } = C.lane(city, 0, way, 10); return [x - p.x, z - p.z]; }), [[10, 2], [-2, 10], [-10, -2], [2, -10]]);
 });
