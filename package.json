@@ -1,0 +1,40 @@
+{
+  "name": "omarchy-write-off-game",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "WTFPL",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/build.mjs --check && node --test",
+    "coverage": "node --test --experimental-test-coverage --test-coverage-include=src/city.js --test-coverage-include=src/motor.js --test-coverage-include=src/crowd.js --test-coverage-include=src/race.js --test-coverage-include=src/league.js --test-coverage-include=src/shared/kit.js --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100",
+    "mutation": "bash scripts/mutation.sh",
+    "record": "RECORD=1 node --test test/whole.test.js",
+    "check": "npm test && npm run coverage && npm run mutation",
+    "browser": "bash scripts/browser.sh"
+  },
+  "mutation": {
+    "src/city.js": [
+      "test/city.test.js",
+      "test/whole.test.js"
+    ],
+    "src/motor.js": [
+      "test/motor.test.js",
+      "test/whole.test.js"
+    ],
+    "src/crowd.js": [
+      "test/crowd.test.js",
+      "test/whole.test.js"
+    ],
+    "src/race.js": [
+      "test/race.test.js",
+      "test/whole.test.js"
+    ],
+    "src/league.js": [
+      "test/league.test.js"
+    ],
+    "src/shared/kit.js": [
+      "test/kit.test.js"
+    ]
+  }
+}

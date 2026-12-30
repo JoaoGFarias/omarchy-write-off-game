@@ -1,0 +1,39 @@
+// ---- The cars: built from slabs and wheels, and dented where they were hit -------------------------
+const BOX = new THREE.BoxGeometry(1, 1, 1), WHEEL = new THREE.CylinderGeometry(0.36, 0.36, 0.26, 16).rotateX(Math.PI / 2), HUB = new THREE.CylinderGeometry(0.19, 0.19, 0.28, 8).rotateX(Math.PI / 2);
+let bits, scorched;
+const PAINT_OF = { coupe: 'accent', runabout: 'magenta', taxi: 'yellow', racer: 'green', icecream: 'cyan', hearse: 'muted', lorry: 'orange' };
+function readyCars() {
+  scorched = std('#1b1715'); bits = { glass: std(mix(BG, PALETTE.blue, 0.25), { roughness: 0.12, metalness: 0.5 }), dark: std('#17181c'), steel: std('#9aa0ab', { roughness: 0.3, metalness: 0.7 }), cream: std('#fff1d6'), wafer: std('#d39a55'), wood: std('#6b3f22'), lamp: new THREE.MeshBasicMaterial({ color: '#fff2c8' }), tail: new THREE.MeshBasicMaterial({ color: mix(PALETTE.red, '#ff0000', 0.4) }) };
+}
+function carView(car) {
+  const { long: L, wide: B } = CARS[car.kind], g = new THREE.Group(), shell = new THREE.Group(), rest = new THREE.Group(), kind = car.kind, own = car.kind === 'coupe';
+  const paint = std(kind === 'hearse' ? '#22232b' : mix(PALETTE[PAINT_OF[kind]], '#ffffff', 0.05), { roughness: 0.32, metalness: 0.25 });
+  // A slab with a grid fine enough to be dented. lean: how much smaller its top is, lengthways and across.
+  const slab = (group, m, x, y, z, l, h, b, lean = [1, 1], cut = 1) => { const q = new THREE.BoxGeometry(l, h, b, cut * 6, cut * 2, cut * 4), p = q.attributes.position; for (let i = 0; i < p.count; i++) { const k = (p.getY(i) / h + 0.5); p.setX(i, p.getX(i) * (1 - (1 - lean[0]) * k)); p.setZ(i, p.getZ(i) * (1 - (1 - lean[1]) * k)); } q.computeVertexNormals(); const o = new THREE.Mesh(q, m); o.position.set(x, y, z); o.castShadow = true; group.add(o); return o; };
+  const wheels = [], wheel = (x, s, k = 1) => { const w_ = new THREE.Group(), a = new THREE.Mesh(WHEEL, bits.dark), b = new THREE.Mesh(HUB, bits.steel); a.castShadow = true; w_.add(a, b); w_.scale.setScalar(k); w_.position.set(x, 0.36 * k, s * (B / 2 - 0.1)); g.add(w_); wheels.push(w_); };
+  for (const x of [L * 0.32, -L * 0.32]) for (const s of [-1, 1]) wheel(x, s, kind === 'lorry' ? 1.35 : own && x < 0 ? 1.15 : 1);
+  if (kind === 'lorry') { slab(shell, paint, L / 2 - 1.05, 1.65, 0, 1.9, 2.1, B, [0.9, 0.95]); slab(rest, bits.glass, L / 2 - 0.22, 2.05, 0, 0.4, 0.8, B * 0.84); slab(rest, bits.dark, 0, 0.72, 0, L, 0.3, B * 0.7); slab(shell, paint, -1.05, 1.15, 0, L - 2.2, 0.5, B); for (const x of [-3.1, -2.1, -1.1, -0.1, 0.9]) for (const s of [-1, 1]) slab(rest, bits.steel, x, 1.75, s * B * 0.47, 0.12, 0.9, 0.12); for (const s of [-1, 1]) slab(rest, bits.steel, L / 2 - 2.15, 2.5, s * 0.95, 0.2, 2.2, 0.2); slab(rest, bits.steel, L / 2 + 0.12, 0.75, 0, 0.2, 0.6, B * 1.05); }
+  else if (kind === 'icecream') { slab(shell, paint, -0.3, 1.5, 0, L - 0.6, 1.9, B, [0.97, 0.95]); slab(shell, paint, L / 2 - 0.4, 0.75, 0, 0.9, 0.7, B * 0.95, [0.8, 0.95]); slab(rest, bits.glass, L / 2 - 0.58, 1.75, 0, 0.1, 0.8, B * 0.84); slab(rest, bits.cream, -0.6, 1.85, 0, 2.2, 0.75, B * 1.01); const cone = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.3, 12).rotateX(Math.PI), bits.wafer), ball = new THREE.Mesh(new THREE.SphereGeometry(0.5, 14, 10), bits.cream); cone.position.set(-0.9, 3.1, 0); ball.position.set(-0.9, 3.85, 0); cone.castShadow = ball.castShadow = true; rest.add(cone, ball); }
+  else {
+    const deck = kind === 'racer' ? 0.66 : 0.82, back = kind === 'hearse';
+    slab(shell, paint, 0, deck / 2 + 0.2, 0, L, deck - 0.12, B, [0.96, 0.92]);
+    if (back) { slab(rest, bits.glass, -0.75, deck + 0.42, 0, L * 0.62, 0.72, B * 0.86, [0.92, 0.84]); slab(shell, paint, -0.75, deck + 0.82, 0, L * 0.58, 0.1, B * 0.76); slab(rest, bits.wood, -1.3, deck + 0.3, 0, 2.1, 0.4, 0.75); }
+    else { slab(rest, bits.glass, -0.25, deck + 0.34, 0, L * 0.5, 0.56, B * 0.88, [0.68, 0.8]); slab(shell, paint, -0.27, deck + 0.64, 0, L * 0.33, 0.08, B * 0.7); }
+    if (kind === 'taxi') slab(rest, bits.lamp, -0.27, deck + 0.8, 0, 0.3, 0.22, 0.8);
+    if (kind === 'racer') { slab(shell, paint, -L / 2 + 0.25, 1.15, 0, 0.45, 0.07, B); for (const s of [-1, 1]) slab(rest, bits.dark, -L / 2 + 0.25, 0.9, s * 0.6, 0.1, 0.5, 0.1); }
+    if (kind === 'runabout') for (const s of [-1, 1]) slab(rest, bits.cream, 0.95, deck + 0.02, s * 0.3, 1.2, 0.05, 0.2);
+    if (own) { slab(rest, bits.dark, 1.1, deck + 0.1, 0, 0.8, 0.28, 0.6); for (const s of [-0.28, 0.28]) slab(rest, bits.steel, 0, deck + 0.02, s, L * 0.94, 0.03, 0.16); slab(rest, bits.steel, L / 2 + 0.14, 0.62, 0, 0.16, 0.5, B * 0.92); for (const s of [-1, 1]) slab(rest, bits.steel, -L / 2 - 0.05, 0.3, s * 0.6, 0.4, 0.14, 0.14); g.spikes = new THREE.Group(); for (let k = -3; k <= 3; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.7, 6).rotateZ(-Math.PI / 2), bits.steel); c.position.set(L / 2 + 0.5, 0.6, k * 0.27); g.spikes.add(c); } g.add(g.spikes); }
+  }
+  for (const s of [-1, 1]) { slab(rest, bits.lamp, L / 2 - 0.01, 0.68, s * B * 0.35, 0.08, 0.2, 0.36); slab(rest, bits.tail, -L / 2 + 0.01, 0.7, s * B * 0.35, 0.08, 0.18, 0.42); } slab(rest, bits.cream, -L / 2, 0.45, 0, 0.05, 0.15, 0.55);
+  fuse(shell); fuse(rest); g.add(shell, rest); g.wheels = wheels; g.shell = shell.children[0]; g.whole = g.shell.geometry.attributes.position.array.slice(); g.shown = [0, 0, 0, 0]; g.lean = 0; g.dip = 0; scene.add(g); return g;
+}
+// Pushes the painted shell in where it was hit: front, right, back, left.
+function dent(view, dents) {
+  if (dents.every((d, k) => Math.abs(d - view.shown[k]) < 0.06)) return; view.shown = [...dents]; const p = view.shell.geometry.attributes.position, was = view.whole; view.shell.geometry.computeBoundingBox(); const reach = [0, 0];
+  for (let i = 0; i < was.length; i += 3) { reach[0] = Math.max(reach[0], Math.abs(was[i])); reach[1] = Math.max(reach[1], Math.abs(was[i + 2])); }
+  for (let i = 0; i < was.length; i += 3) {
+    const x = was[i], y = was[i + 1], z = was[i + 2], fx = x / reach[0], fz = z / reach[1], n = Math.sin(Math.round(x * 5) * 12.9 + Math.round(z * 6) * 78.2 + Math.round(y * 5) * 37.7) * 0.5 + 0.5; let nx = x, ny = y, nz = z;
+    [[fx, 0], [fz, 1], [-fx, 0], [-fz, 1]].forEach(([f, side], k) => { const deep = Math.max(0, f - 0.35) / 0.65 * dents[k]; if (!deep) return; if (side) nz -= Math.sign(z) * deep * (0.12 + n * 0.3); else nx -= Math.sign(x) * deep * (0.2 + n * 0.6); ny += deep * (n - 0.45) * 0.42; }); p.setXYZ(i / 3, nx, ny, nz);
+  }
+  p.needsUpdate = true; view.shell.geometry.computeVertexNormals();
+}

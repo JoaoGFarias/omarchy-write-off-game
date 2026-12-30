@@ -1,0 +1,55 @@
+# Write-Off
+
+Race, wreck or run over everything in your way, for [Omarchy](https://omarchy.org) Game Vibes. For adults: comic violence and a lot of blood.
+
+![Dented, with a rival close behind](screenshot.png)
+
+- Eight races through eight cities, each won in any of three ways: finish the laps, wreck all five rivals, or clear the streets of people.
+- The clock runs down. Gates, crashes and people hit give seconds back.
+- Hits in a row pay more, and more again backwards, sideways or in the air. Everyone in the streets is an adult, and pensioners pay best.
+- Fifteen perks lie about in barrels: turbo, spikes, a people magnet, tyres of ice and worse.
+- Cars dent where they are hit. Repairs cost credits, at any moment. Between races, buy a better engine, armour and ram bar.
+- Three grades, and blood in red, green or none.
+
+## Play
+
+| Key | What it does |
+| --- | --- |
+| Arrows or WASD | Go, brake, reverse and steer |
+| Space | Handbrake, for sliding |
+| E | Repair the car while held |
+| T | Be towed back to the street |
+| C | Change the view |
+| ← → and ↑ ↓ | Choose a race and a grade, on the title |
+| 1, 2, 3 | Buy engine, armour or ram bar, on the title |
+| B | To the garage, after a race |
+| I | Read out where things stand |
+| O | Options, when paused or on the title |
+| Esc or P | Pause, resume, or go back to the list |
+| M | Sound on or off |
+
+With a gamepad, the stick or the cross steers and the triggers drive. A is the handbrake, X repairs, Y calls for a tow, the right bumper changes the view, Start pauses. On the title, X, Y and the right bumper buy the three parts, and B goes to the garage after a race.
+
+One HTML file drawn with three.js, with nothing to download. It follows your Omarchy theme: a city by day in a light theme, by night in a dark one.
+
+## For everyone
+
+- English, Portuguese, Spanish, French and German. It follows your system, or choose in the options. The translations were made by an AI and no native speaker has checked them yet, so corrections are welcome.
+- Playable by keyboard alone or with a gamepad.
+- Laps, perks, wrecks and the clock's last seconds are read out by screen readers, but driving needs sight. Nobody has tested it with a real screen reader.
+- Options (O) for less movement and no glow. Less movement is the default if your system asks for it. Text colours are adjusted where a theme would make them hard to read.
+- If something goes wrong, the options have a log to look at or save. It stays on your computer, and leaves out file paths.
+
+## Working on it
+
+Change the parts in `src/`, then run `npm run build` to put them together into `index.html`. There is nothing to install.
+
+- `npm test` runs the unit tests and checks that `index.html` is up to date. One of them has a computer driver play three whole races, and compares it with a recording. If you change the rules on purpose, `npm run record` makes a new one.
+- `npm run coverage` and `npm run mutation` test the tests of the city, the cars, the crowd, the races and the league.
+- All texts are in `src/words.js` and `src/shared/words.js`, one block for each language.
+- `npm run browser` plays the game in a headless browser.
+
+## Notes
+
+It makes no network requests. Built with Claude Code.
+

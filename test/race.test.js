@@ -1,0 +1,120 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { BUILDING, PAVEMENT, ROAD, TILE, WATER, crossing, tileAt } from '../src/city.js';
+import { newPerson } from '../src/crowd.js';
+import { CARS, speedOf } from '../src/motor.js';
+import { DRIVERS, EVENTS } from '../src/league.js';
+import * as R from '../src/race.js';
+
+const STEP = 1 / 60, close = (a, b, by = 1e-6) => assert.ok(Math.abs(a - b) <= by, `${a} is not ${b}`);
+const event = (more = {}) => ({ ...EVENTS[0], rivals: EVENTS[0].rivals.map(id => DRIVERS[id]), ...more }), start = (more, own = {}) => R.newRace(event(more), { credits: 600, parts: { engine: 0, armour: 0, ram: 0 }, ...own }, 1, 5);
+// An empty street: nobody about, you alone in the middle of a long block, facing along it, and the race is on.
+function street({ foes = 1, own, credits = 5000, ...more } = {}) {
+  const r = start(more, { credits, ...own }); r.count = 0; r.things = []; r.ramps = []; r.barrels = []; r.people = [newPerson(3 * TILE, 3 * TILE, 0)]; r.cars = r.cars.slice(0, 1 + foes); r.roll = () => 99;
+  const a = crossing(r.city, r.path[0]), b = crossing(r.city, r.path[1]); r.dir = Math.atan2(b.z - a.z, b.x - a.x); r.mid = { x: a.x + (b.x - a.x) * 0.4, z: a.z + (b.z - a.z) * 0.4 };
+  Object.assign(r.me, { x: r.mid.x, z: r.mid.z, angle: r.dir }); r.cars.slice(1).forEach((c, k) => { const at = crossing(r.city, r.path[6 + k]); Object.assign(c, { x: at.x, z: at.z, still: true }); }); r.events.length = 0; return r;
+}
+const from = (r, along, side = 0) => ({ x: r.me.x + Math.cos(r.dir) * along - Math.sin(r.dir) * side, z: r.me.z + Math.sin(r.dir) * along + Math.cos(r.dir) * side });
+const go = (car, v, turn = 0) => { car.vx = Math.cos(car.angle + turn) * v; car.vz = Math.sin(car.angle + turn) * v; };
+const run = (r, input, seconds) => { const seen = []; for (let n = 0; n < Math.round(seconds / STEP); n++) { R.tick(r, input, STEP); seen.push(...r.events.splice(0)); } return seen; }, whats = list => list.map(e => e.what);
+const someone = (r, along, look = 0, side = 0) => { const p = newPerson(0, 0, look); Object.assign(p, from(r, along, side)); p.state = 'stay'; p.goal = { x: p.x, z: p.z }; r.people.push(p); return p; };
+
+test('the grid: five rivals ahead, you behind, all on the road and facing the first gate', () => {
+  const r = start(); assert.equal(r.cars.length, 6); assert.equal(r.me, r.cars[0]); assert.equal(r.me.name, null); assert.deepEqual(r.cars.slice(1).map(c => c.name), event().rivals.map(d => d.name));
+  const gate = crossing(r.city, r.path[1]); for (const c of r.cars) { assert.equal(tileAt(r.city, c.x, c.z), ROAD); close(Math.cos(c.angle - Math.atan2(gate.z - c.z, gate.x - c.x)), 1, 0.02); }
+  for (const c of r.cars.slice(1)) assert.ok(Math.hypot(c.x - gate.x, c.z - gate.z) < Math.hypot(r.me.x - gate.x, r.me.z - gate.z)); for (const a of r.cars) for (const b of r.cars) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 4);
+});
+test('the streets are dressed: things on pavements, ramps and barrels on the road, everyone on foot', () => {
+  for (const e of EVENTS) {
+    const r = start({ ...e, rivals: event().rivals }); assert.equal(r.people.length, e.people, e.id); assert.equal(r.crowd, e.people); for (const p of r.people) { assert.ok(![BUILDING, WATER].includes(tileAt(r.city, p.x, p.z))); assert.ok(Math.hypot(p.x - r.me.x, p.z - r.me.z) > 20); }
+    assert.ok(r.things.length > 200 && r.ramps.length > 5 && r.barrels.length > 40, e.id); for (const t of r.things) { assert.equal(tileAt(r.city, t.x, t.z), PAVEMENT); assert.ok(R.THINGS[t.what]); } for (const b of [...r.ramps, ...r.barrels]) assert.equal(tileAt(r.city, b.x, b.z), ROAD); assert.equal(new Set(r.things.map(t => t.what)).size, 5); assert.ok(r.barrels.every(b => b.what in R.PERKS));
+  }
+});
+test('later races bring better cars', () => { const a = start({ skill: 1 }), b = start({ skill: 1.5 }); const [x, y] = [a, b].map(r => r.cars[1]); assert.deepEqual({ ...x.tune }, { ...CARS[x.kind] }); close(y.tune.push, x.tune.push * 1.5); close(y.tune.top, x.tune.top * 1.3); close(y.tune.grip, x.tune.grip * 1.5); close(y.hp, x.hp * 1.5); });
+test('three, two, one: nobody moves before go', () => { const r = start(), was = r.cars.map(c => c.x + c.z); const seen = run(r, { gas: 1 }, 3.1).filter(e => e.what === 'count').map(e => e.n); assert.deepEqual(seen, [2, 1, 0]); assert.ok(r.time < 0.2); const s = start(); run(s, { gas: 1 }, 2.9); assert.deepEqual(s.cars.map(c => c.x + c.z), was); assert.equal(s.clock, 70); });
+test('grades change the clock', () => { const [a, b, c] = [0, 1, 2].map(g => R.newRace(event(), { credits: 0, parts: {} }, g, 1).clock); close(a, 98); close(b, 70); close(c, 56); });
+
+test('parts and perks change the car', () => {
+  const plain = street().me.tune, all = street({ own: { parts: { engine: 2, armour: 2, ram: 2 } } }); const t = all.me.tune; close(t.push, plain.push + 3.2); close(t.top, plain.top + 3.6); close(t.hp, 160); close(all.me.hp, 160); close(t.grip, plain.grip + 0.4); close(t.heavy, 1.3 + 0.44); close(t.ram, 1.7); assert.equal(t.bounce, 1.25);
+  const r = street(); r.perks = { turbo: 1, ice: 1, heavy: 1, spikes: 1, bouncy: 1 }; R.retune(r); const p = r.me.tune; close(p.push, plain.push * 1.7); close(p.top, plain.top * 1.35); close(p.grip, plain.grip * 0.14); close(p.heavy, plain.heavy * 4); close(p.ram, 3); close(p.bounce, 2.3);
+});
+test('each kind of person pays their fare, more in a row, with seconds on the clock', () => {
+  for (const [look, pay, more] of [[0, 50, 1.5], [1, 75, 1.5], [2, 60, 1.5], [3, 150, 3]]) { const r = street(); someone(r, 5, look); go(r.me, 15); const clock = r.clock, seen = run(r, {}, 0.5), got = seen.find(e => e.what === 'pay'), gone = seen.find(e => e.what === 'fell'); assert.deepEqual([got.pay, got.seconds, got.chain, got.ways, got.old, r.killed, r.credits], [pay, more, 1, [], look === 3, 1, 5000 + pay]); close(r.clock, clock - 0.5 + more, 1e-6); assert.deepEqual([gone.look, gone.how, gone.mine], [look, 'car', true]); assert.ok(Math.hypot(gone.vx, gone.vz) > 10); assert.equal(r.people.length, 1); assert.equal(r.blood.length, 1); }
+  const r = street(); for (const d of [4, 7, 10]) someone(r, d); go(r.me, 18); assert.deepEqual(run(r, {}, 1).filter(e => e.what === 'pay').map(e => [e.pay, e.chain]), [[50, 1], [100, 2], [150, 3]]); run(r, {}, 2.4); assert.equal(r.chain, 3); run(r, {}, 0.6); assert.equal(r.chain, 0);
+  r.chain = 10; r.chained = 1; Object.assign(r.me, r.mid, { angle: r.dir }); someone(r, 5); go(r.me, 18); assert.equal(run(r, {}, 0.5).find(e => e.what === 'pay').chain, 10, 'ten is the most');
+});
+test('style: backwards, sideways, in the air, and all that at once', () => {
+  const car = street().me; go(car, 15); assert.deepEqual(R.style(car), []); go(car, -5); assert.deepEqual(R.style(car), ['back']); go(car, 15, 1.2); assert.deepEqual(R.style(car), ['side']); go(car, 3, 1.5); assert.deepEqual(R.style(car), []); car.y = 1; go(car, 15); assert.deepEqual(R.style(car), ['air']);
+  const r = street(); someone(r, -5, 1); go(r.me, -12); assert.equal(run(r, {}, 0.4).find(e => e.what === 'pay').pay, 150); const s = street(); someone(s, 5, 0); go(s.me, 15); s.me.y = 0.8; s.me.vy = 1; const got = run(s, {}, 0.3).find(e => e.what === 'pay'); assert.deepEqual([got.pay, got.ways], [150, ['air']]);
+  const h = street(); someone(h, 4); go(h.me, 15); h.me.y = 3; h.me.vy = 5; assert.equal(run(h, {}, 0.3).some(e => e.what === 'fell'), false, 'too high to hit anyone');
+});
+test('a slow car only pushes people aside, and rivals run people over for nothing', () => {
+  const r = street(), p = someone(r, 2.5); go(r.me, 2); run(r, {}, 0.5); assert.ok(r.people.includes(p)); assert.equal(r.killed, 0);
+  const s = street(), c = s.cars[1]; Object.assign(c, from(s, 20), { angle: s.dir }); go(c, 15); someone(s, 25); const seen = run(s, {}, 0.4); assert.ok(seen.some(e => e.what === 'fell' && !e.mine)); assert.deepEqual([s.killed, s.credits, s.people.length], [0, 5000, 1]);
+});
+test('someone beside a rival is pushed away from it, not flung', () => { const r = street(), c = r.cars[1], p = newPerson(c.x + 0.5, c.z + 1, 0); p.state = 'stay'; r.perks.frozen = 9; r.cars[1].mood = 99; r.people.push(p); c.stuck = -9; run(r, {}, 0.1); assert.ok(Math.hypot(p.x - c.x, p.z - c.z) < 3 && Math.hypot(p.x - c.x, p.z - c.z) > 1.15); });
+test('those who see it run', () => { const r = street(); someone(r, 5); const near = Object.assign(newPerson(0, 0, 0), from(r, 12, 5.4)); r.people.push(near); go(r.me, 15); run(r, {}, 0.4); assert.equal(near.state, 'flee'); });
+test('people see a car coming, sometimes', () => { const r = street(), p = Object.assign(newPerson(0, 0, 0), from(r, 9)); r.people.push(p); r.roll = () => 0; go(r.me, 15); run(r, {}, STEP); assert.equal(p.state, 'flee'); const s = street(), q = Object.assign(newPerson(0, 0, 0), from(s, 9)); s.people.push(q); go(s.me, 15); run(s, {}, STEP); assert.equal(q.state, 'walk'); });
+test('only so much blood is kept', () => { const r = street(); for (let k = 0; k < 95; k++) r.blood.push({ x: k, z: 0, at: 0 }); r.blood.length = 90; someone(r, 5); go(r.me, 15); run(r, {}, 0.4); assert.equal(r.blood.length, 90); assert.equal(r.blood[0].x, 1); });
+
+test('things break, pay a little, and slow a car', () => {
+  for (const what of Object.keys(R.THINGS)) { const r = street(); r.things = [{ what, ...from(r, 4), turn: 0, down: false }]; r.cars = [r.me, r.cars[1]]; go(r.me, 15); const seen = run(r, {}, 0.3), got = seen.find(e => e.what === 'broke'); assert.deepEqual([got.thing, got.mine, r.credits], [what, true, 5000 + R.THINGS[what].pay]); assert.equal(r.things[0].down, true); assert.equal(whats(seen).filter(w => w === 'broke').length, 1); assert.ok(speedOf(r.me) < 15); }
+  const r = street(); r.things = [{ what: 'bin', ...from(r, 3), turn: 0, down: false }]; go(r.me, 2); run(r, {}, 0.5); assert.equal(r.things[0].down, false); const s = street(), c = s.cars[1]; Object.assign(c, from(s, 20), { angle: s.dir }); go(c, 15); s.things = [{ what: 'bin', ...from(s, 24), turn: 0, down: false }]; run(s, {}, 0.3); assert.deepEqual([s.things[0].down, s.credits], [true, 5000]);
+  const h = street(); h.things = [{ what: 'bin', ...from(h, 4), turn: 0, down: false }]; go(h.me, 15); h.me.y = 3; h.me.vy = 5; run(h, {}, 0.3); assert.equal(h.things[0].down, false);
+});
+test('petrol takes everyone near with it', () => { const r = street(), c = r.cars[1]; Object.assign(c, from(r, 9), { angle: r.dir }); c.mood = 99; r.things = [{ what: 'petrol', ...from(r, 4), turn: 0, down: false }]; someone(r, 8, 0, 3); someone(r, 4, 0, 9); go(r.me, 15); const hp = c.hp, seen = run(r, {}, 0.12); assert.ok(whats(seen).includes('blast')); assert.equal(seen.find(e => e.what === 'fell').how, 'blast'); assert.equal(r.killed, 1); assert.ok(r.me.hp < 100 && r.me.y > 0 && c.hp < hp && c.y > 0); assert.equal(r.people.length, 2); });
+
+test('a ramp throws a car, whichever way it comes; slowly it only rolls over', () => {
+  for (const way of [1, -1]) { const r = street(); r.ramps = [{ ...from(r, 4 * way), angle: r.dir }]; go(r.me, 18 * way); const seen = run(r, {}, 0.3); assert.ok(seen.some(e => e.what === 'jump' && e.mine)); assert.ok(r.me.y > 0.5); const x = r.me.x + r.me.z, after = run(r, { gas: 1, steer: 1 }, 1.3); assert.ok(after.some(e => e.what === 'land' && e.mine && e.hard > 3)); assert.equal(r.me.y, 0); assert.notEqual(r.me.x + r.me.z, x); }
+  const r = street(); r.ramps = [{ ...from(r, 3), angle: r.dir }]; go(r.me, 5); assert.equal(run(r, {}, 0.8).some(e => e.what === 'jump'), false); const s = street(); s.ramps = [{ ...from(s, 4, 3), angle: s.dir }]; go(s.me, 18); assert.equal(run(s, {}, 0.4).some(e => e.what === 'jump'), false, 'beside it');
+  const t = street(); t.me.vy = 1; assert.equal(run(t, {}, 0.4).some(e => e.what === 'land'), false, 'a small hop makes no noise'); assert.equal(t.me.y, 0);
+});
+test('walls hurt, the harder the more, and dent the side that met them', () => {
+  const r = street(); r.me.angle = r.dir + Math.PI / 2; go(r.me, 18); const seen = run(r, {}, 1.2), hit = seen.find(e => e.what === 'crash'); assert.ok(hit.mine && hit.hard > 12); assert.ok(r.me.hp < 100 && r.me.hp > 80); assert.ok(r.me.dents[0] > 0 && r.me.dents[2] === 0, `${r.me.dents}`); const s = street(); s.me.angle = s.dir + Math.PI / 2; go(s.me, 8); assert.equal(run(s, {}, 2).some(e => e.what === 'crash' && e.hard > 8), false);
+});
+test('damage comes from a side, and stops at a wreck', () => { const r = street(), { me } = r; for (const [turn, side] of [[0, 0], [Math.PI / 2, 1], [Math.PI, 2], [-Math.PI / 2, 3]]) { me.dents = [0, 0, 0, 0]; R.damage(r, me, 9, me.angle + turn, null); close(me.dents[side], 0.2); assert.equal(me.dents.filter(Boolean).length, 1); } R.damage(r, me, 0, 0, null); close(me.hp, 64); me.dents = [0.95, 0, 0, 0]; R.damage(r, me, 9, me.angle, null); assert.equal(me.dents[0], 1); const c = r.cars[1]; c.wreck = true; R.damage(r, c, 50, 0, me); assert.equal(c.hp, c.tune.hp); });
+test('rivals are kinder to each other than to you', () => { const r = street({ foes: 2 }), [, a, b] = r.cars, hp = a.hp; R.damage(r, a, 20, 0, b); close(a.hp, hp - 5); R.damage(r, a, 20, 0, null); close(a.hp, hp - 10); R.damage(r, a, 20, 0, r.me); close(a.hp, hp - 30); R.damage(r, r.me, 20, 0, b); close(r.me.hp, 80); });
+test('ramming hurts the one who is rammed more, and pays', () => {
+  const ram = more => { const r = street(more), c = r.cars[1]; Object.assign(c, from(r, 6), { angle: r.dir }); c.back = 0; go(r.me, 18); Object.assign(r.perks, more?.perks); const hp = c.hp, seen = run(r, {}, 0.25); return { r, seen, him: hp - c.hp, mine: r.me.hp }; };
+  const a = ram(); assert.ok(a.him > 5 && 100 - a.mine < a.him && a.mine < 100, `${a.him} ${a.mine}`); const pay = a.seen.find(e => e.what === 'pay'); assert.ok(pay.hit && pay.pay > 20 && pay.seconds <= 2); assert.ok(a.seen.some(e => e.what === 'crash' && e.mine));
+  assert.ok(ram({ own: { parts: { engine: 0, armour: 0, ram: 4 } } }).him > a.him * 1.8); assert.ok(ram({ perks: { spikes: 9 } }).him > a.him * 2.5); assert.ok(ram({ perks: { heavy: 9 } }).him > a.him * 1.2);
+  const r = street(), c = r.cars[1]; Object.assign(c, from(r, 6), { angle: r.dir + Math.PI }); c.mood = 99; go(c, 18); const hp = c.hp; run(r, {}, 0.25); assert.ok(100 - r.me.hp > hp - c.hp, 'and when it is you who is rammed'); const s = street(), d = s.cars[1]; Object.assign(d, from(s, 6), { angle: s.dir }); go(s.me, 18); s.me.y = 3; s.me.vy = 3; assert.equal(run(s, {}, 0.2).some(e => e.what === 'crash'), false, 'flown over');
+});
+test('a wrecked rival is out, and pays if it was you', () => {
+  const r = street({ foes: 2 }), c = r.cars[1]; R.damage(r, c, 999, 0, r.me); const seen = r.events.splice(0); assert.deepEqual([c.wreck, r.wrecks, r.credits], [true, 1, 6500]); assert.ok(seen.some(e => e.what === 'wreck' && e.mine && e.name === c.name)); assert.ok(seen.some(e => e.what === 'pay' && e.seconds === 25)); const at = { x: c.x, z: c.z }; run(r, {}, 1); close(c.x, at.x, 0.01);
+  R.damage(r, r.cars[2], 9999, 0, null); assert.equal(r.credits, 6500); assert.equal(r.events.find(e => e.what === 'wreck').mine, false); run(r, {}, STEP); assert.deepEqual(r.over, { won: true, how: 'rivals', place: 1 });
+});
+test('your car is rebuilt while you can pay', () => { const r = street({ credits: 700 }); r.me.dents = [1, 1, 1, 1]; R.damage(r, r.me, 999, 0, null); assert.deepEqual([r.credits, r.me.hp, r.me.dents, r.over], [100, 100, [0, 0, 0, 0], null]); assert.deepEqual(r.events.map(e => [e.what, e.paid]), [['rebuilt', true]]); R.damage(r, r.me, 999, 0, null); assert.deepEqual([r.over.won, r.over.how, r.me.wreck], [false, 'writeoff', true]); const t = r.time; R.tick(r, {}, STEP); assert.equal(r.time, t, 'then it is over'); });
+test('repairs take credits, and stop with them', () => { const r = street(); r.me.hp = 50; r.me.dents = [0.5, 0, 0, 0]; run(r, { mend: true }, 0.5); close(r.me.hp, 67.5, 0.01); close(r.credits, 5000 - 52.5, 0.01); close(r.me.dents[0], 0.1, 0.01); run(r, { mend: true }, 2); assert.equal(r.me.hp, 100); const c = r.credits; run(r, { mend: true }, 0.5); assert.equal(r.credits, c); const s = street({ credits: 30 }); s.me.hp = 50; run(s, { mend: true }, 2); close(s.me.hp, 60, 0.01); assert.equal(s.credits, 0); });
+test('a battered car pulls less', () => { const [a, b] = [100, 1].map(hp => { const r = street(); r.me.hp = hp; run(r, { gas: 1 }, 1); return speedOf(r.me); }); assert.ok(b < a * 0.7 && b > a * 0.5); const [c, d] = [100, 1].map(hp => { const r = street(); r.me.hp = hp; run(r, { gas: -1 }, 0.5); return speedOf(r.me); }); close(c, d); });
+
+test('gates, laps and the end', () => {
+  const r = street({ laps: 2 }), n = r.path.length; let clock = r.clock, gates = 0; for (let k = 0; k < 2 * n; k++) { const at = crossing(r.city, r.path[r.me.next]); Object.assign(r.me, { x: at.x, z: at.z, vx: 0, vz: 0 }); const seen = run(r, {}, STEP); gates += seen.filter(e => e.what === 'gate').length; if (k === n - 1) { assert.deepEqual(seen.filter(e => e.what === 'lap').map(e => e.n), [1]); assert.equal(r.over, null); close(r.clock, clock - n * STEP + n + 6, 1e-6); } }
+  assert.equal(gates, 2 * n); assert.deepEqual(r.over, { won: true, how: 'laps', place: 1 }); assert.equal(r.me.laps, 2);
+  const s = street(), at = crossing(s.city, s.path[1]); Object.assign(s.me, { x: at.x + 9.5, z: at.z }); run(s, {}, STEP); assert.equal(s.me.done, 0);
+});
+test('a rival can finish its laps without ending the race', () => { const r = street({ laps: 1 }), c = r.cars[1]; for (let k = 0; k <= r.path.length; k++) { const at = crossing(r.city, r.path[c.next]); Object.assign(c, { x: at.x, z: at.z, vx: 0, vz: 0 }); run(r, {}, STEP); } assert.ok(c.laps >= 1); assert.equal(r.over, null); assert.equal(R.standing(r), 2); });
+test('place counts those further on, wrecks aside', () => { const r = street({ foes: 5 }); r.cars.slice(1).forEach((c, k) => { c.done = k; c.next = 1 + k; }); r.me.done = 2; r.me.next = 3; Object.assign(r.me, { x: crossing(r.city, r.path[3]).x, z: crossing(r.city, r.path[3]).z }); assert.equal(R.standing(r), 3); r.cars[5].wreck = true; assert.equal(R.standing(r), 2); });
+test('out of time, or nobody left', () => { const r = street(); r.clock = 0.05; const seen = run(r, {}, 0.1); assert.deepEqual(r.over, { won: false, how: 'time', place: 1 }); assert.equal(r.clock, 0); assert.ok(whats(seen).includes('over')); const s = street(); s.people = []; someone(s, 5); go(s.me, 15); run(s, {}, 0.5); assert.deepEqual([s.over.won, s.over.how], [true, 'streets']); });
+
+test('barrels give what they hold, once, and come back with something else', () => {
+  const r = street(); r.barrels = [{ ...from(r, 0), what: 'cash', back: 0 }]; r.roll = () => 0; const seen = run(r, {}, 0.1); assert.deepEqual(seen.filter(e => e.what === 'perk').map(e => e.perk), ['cash']); assert.equal(r.credits, 5500); assert.equal(r.barrels[0].what, 'repair'); r.me.hp = 40; r.me.dents = [1, 0, 0, 0]; assert.ok(r.barrels[0].back > 29.8); r.barrels[0].back = 0.3; run(r, {}, 0.25); assert.equal(r.me.hp, 40); run(r, {}, 0.1); assert.deepEqual([r.me.hp, r.me.dents[0]], [100, 0]);
+  const s = street(); s.barrels = [{ ...from(s, 0), what: 'time', back: 0 }]; const c = s.clock; run(s, {}, STEP); close(s.clock, c + 20 - STEP); const t = street(); t.barrels = [{ ...from(t, 0), what: 'turbo', back: 0 }]; run(t, {}, STEP); assert.equal(t.perks.turbo, 14); const late = run(t, {}, 14.1); assert.deepEqual(late.filter(e => e.what === 'worn').map(e => e.perk), ['turbo']); assert.deepEqual(t.perks, {});
+  const u = street(); u.barrels = [{ ...from(u, 0), what: 'cash', back: 0 }]; u.me.y = 2; u.me.vy = 2; run(u, {}, STEP); assert.equal(u.credits, 5000, 'not from the air');
+});
+test('perks for the crowd', () => {
+  const r = street(); r.perks.magnet = 9; const p = someone(r, 12), far = someone(r, 30); run(r, {}, 0.5); close(Math.hypot(p.x - r.me.x, p.z - r.me.z), 8.5, 0.2); assert.ok(Math.hypot(far.x - r.me.x, far.z - r.me.z) > 29);
+  const s = street(); s.perks.shock = 9; someone(s, 6); const out = someone(s, 9); s.roll = () => 0; const seen = run(s, {}, STEP); assert.equal(seen.find(e => e.what === 'fell').how, 'zap'); assert.ok(whats(seen).includes('zap')); assert.deepEqual([s.killed, s.credits, s.people.includes(out)], [1, 5050, true]);
+  const paces = ['frozen', 'quick', 'slow', null].map(perk => { const w = street(); if (perk) w.perks[perk] = 9; const q = Object.assign(newPerson(0, 0, 0), from(w, 20, 5.4), { state: 'flee', clock: 9, angle: w.dir }), x = { ...q }; w.people.push(q); run(w, {}, 0.5); return Math.hypot(q.x - x.x, q.z - x.z); }); assert.equal(paces[0], 0); close(paces[1], paces[3] * 2.2, 0.05); close(paces[2], paces[3] * 0.35, 0.05);
+  const big = street(), miss = street(); for (const w of [big, miss]) { someone(w, 5, 0, 1.6); w.perks.frozen = 9; go(w.me, 15); } big.perks.big = 9; run(big, {}, 0.5); run(miss, {}, 0.5); assert.deepEqual([big.killed, miss.killed], [1, 0]);
+});
+test('slow world: rivals crawl, you do not', () => { const [a, b] = [0, 9].map(slow => { const r = street(); if (slow) r.perks.slow = slow; const c = r.cars[1], x = { x: c.x, z: c.z }; run(r, { gas: 1 }, 1.5); return [Math.hypot(c.x - x.x, c.z - x.z), speedOf(r.me)]; }); assert.ok(b[0] < a[0] * 0.4 && b[0] > 0); close(a[1], b[1], 0.2); });
+test('hiccups make the car hop', () => { const r = street(); r.perks.hops = 9; r.roll = () => 0; run(r, {}, STEP * 2); assert.ok(r.me.y > 0); });
+
+test('a tow sets a car back on the street, facing along the track', () => { const r = street(); Object.assign(r.me, { x: r.mid.x + 3, vx: 9, spin: 2, y: 0 }); R.tow(r, r.me); assert.equal(r.credits, 4900); assert.deepEqual(r.events.map(e => e.what), ['tow']); assert.equal(tileAt(r.city, r.me.x, r.me.z), ROAD); assert.deepEqual([r.me.vx, r.me.vz, r.me.spin], [0, 0, 0]); const at = crossing(r.city, r.path[r.me.next]); assert.ok(Math.cos(Math.atan2(at.z - r.me.z, at.x - r.me.x) - r.me.angle) > 0.9 || Math.hypot(at.x - r.me.x, at.z - r.me.z) < 1); r.credits = 40; R.tow(r, r.me); assert.equal(r.credits, 0); const c = r.cars[1]; c.next = 6; const on = crossing(r.city, r.path[6]); Object.assign(c, { x: on.x, z: on.z }); R.tow(r, c); assert.equal(r.credits, 0); const to = crossing(r.city, r.path[7]); close(Math.cos(c.angle - Math.atan2(to.z - on.z, to.x - on.x)), 1, 0.01); });
+test('a rival comes for you if it feels like it, and only when you are near', () => {
+  const r = street(), c = r.cars[1]; c.spite = 1; c.mood = 0; Object.assign(c, from(r, 30)); r.roll = () => 0; R.rival(r, c, STEP); assert.equal(c.prey, true); assert.ok(c.mood >= 6); c.angle = r.dir + Math.PI; const act = R.rival(r, c, STEP); close(act.steer, 0, 0.05); assert.equal(act.gas, 1); c.mood = 0; r.roll = () => 99; R.rival(r, c, STEP); assert.equal(c.prey, false); c.mood = 0; r.roll = () => 0; Object.assign(c, crossing(r.city, r.path[6])); R.rival(r, c, STEP); assert.equal(c.prey, false);
+});
+test('a rival against a wall backs out, and is towed when that does not help', () => { const r = street(), c = r.cars[1]; Object.assign(c, { back: 0, stuck: 1.25 }); assert.deepEqual([R.rival(r, c, STEP).gas, c.tries], [-1, 1]); assert.ok(c.back > 1 && c.back < 1.3); Object.assign(c, { back: 0, stuck: 1.25, y: 0 }); R.rival(r, c, STEP); assert.deepEqual([c.tries, c.y], [0, 1.2]); c.tries = 1; go(c, 10); R.rival(r, c, STEP); assert.equal(c.tries, 0); });
+test('a rival that was knocked off the track finds its way back', () => { const r = street(), c = r.cars[1]; c.mood = 1e9; const n = r.city.xs.length * r.city.ys.length - 1, far = crossing(r.city, n); Object.assign(c, { x: far.x, z: far.z, next: 1 }); for (let k = 0; k < 60 * 90 && c.done === 0; k++) { r.clock = 99; R.tick(r, {}, STEP); } assert.ok(c.done > 0); });
+test('it ends once: what comes after changes nothing', () => { const r = street(); r.clock = -20; r.me.next = 0; r.me.laps = r.laps - 1; const at = crossing(r.city, r.path[0]); Object.assign(r.me, { x: at.x, z: at.z }); run(r, {}, STEP); assert.equal(r.over.how, 'laps'); });
