@@ -31,6 +31,11 @@ const saved = {
   remove(key) { try { localStorage.removeItem(`omarchy-game:${NAME}:${key}`); } catch {} },
 };
 
+// A browser may go on reporting the language it was first opened in; Intl follows the desktop's.
+const LANG = pickLanguage(WORDS, [saved.get('lang', null), Intl.DateTimeFormat().resolvedOptions().locale, ...navigator.languages].filter(Boolean)), say = speaker(WORDS, LANG);
+const tagOf = lang => lang === 'zh' ? 'zh-CN' : lang;      // for the page: it picks the shapes of the letters, and the reader's voice
+document.documentElement.lang = tagOf(LANG);
+
 // Seeded randomness, so #seed=1 plays the same round on every run.
 const FIXED_SEED = launchParam('seed') !== null;
 let _seed = Number(launchParam('seed') ?? Date.now()) >>> 0;
@@ -48,7 +53,7 @@ try {
 } catch (error) {
   for (const screen of document.querySelectorAll('.screen, #hud')) screen.remove();
   document.body.insertAdjacentHTML('beforeend', '<div class="screen show"><div><h1></h1><p></p><p class="dim"></p></div></div>');
-  const text = speaker(WORDS, pickLanguage(WORDS, navigator.languages)), box = document.querySelector('.screen > div').children; box[0].textContent = text('no3d'); box[1].textContent = text('no3dSays');
+  const box = document.querySelector('.screen > div').children; box[0].textContent = say('no3d'); box[1].textContent = say('no3dSays');
   document.querySelector('.screen .dim').textContent = error.message;
   addEventListener('keydown', event => {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -132,12 +137,17 @@ addEventListener('click', () => _unlockSound());
 addEventListener('keyup', event => _held.delete(event.code));
 addEventListener('blur', () => _held.clear());
 
-// A gamepad presses the keys PAD gives for its buttons, and the arrows for its stick.
-let _padHeld = new Set();
+// A gamepad presses the keys PAD gives for its buttons, and the arrows for its stick. On the screens around the
+// game it goes from button to button instead: see _menu in aid.js. What is held as one gives way to the other
+// counts as held, not as pressed: the A that starts a round is not its first move.
+let _padHeld = new Set(), _padMenu = true;
 function _readPad() {
   let pads = []; try { pads = [...navigator.getGamepads()]; } catch {}
-  const now = padKeys(pads, { 0: 'Space', 9: 'Escape', 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight', ...PAD });
-  for (const key of now) { if (!_padHeld.has(key)) { _pressed.add(key); _stepPressed.add(key); } _held.set(`pad ${key}`, key); }
+  const menu = state !== 'playing', fixed = { 9: 'Escape', 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight' };
+  const now = padKeys(pads, menu ? { ...PAD, ...fixed, 0: 'press', 1: 'back' } : { 0: 'Space', ...fixed, ...PAD }), fresh = menu === _padMenu ? [...now].filter(key => !_padHeld.has(key)) : [];
+  _padMenu = menu;
+  if (menu) fresh.forEach(_menu); else for (const key of fresh) { _pressed.add(key); _stepPressed.add(key); }
+  for (const key of now) _held.set(`pad ${key}`, key);
   for (const key of _padHeld) if (!now.has(key)) _held.delete(`pad ${key}`);
   _padHeld = now;
 }

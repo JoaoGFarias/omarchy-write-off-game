@@ -64,7 +64,7 @@ function show_(e) {
 function finish() {
   const { won, how, place: at } = race.over, got = settle(own, race); keepCareer(); score = race.credits + got.prize;
   const lines = [say(`o_${how}`, { n: at }), say('tally', { killed: race.killed, crowd: race.crowd, wrecks: race.wrecks })]; if (got.first) lines.push(say('opened', { name: say(`v_${EVENTS[own.at].id}`) })); if (got.last) lines.push(say('champion'));
-  put_('over-money', got.prize ? say('prize', { n: formatScore(got.prize), all: formatScore(own.credits) }) : say('kept', { all: formatScore(own.credits) })); fill($('again'), won ? 'nextRace' : 'again'); endRound(won, { title: say(got.last ? 'won' : won ? 'youWon' : how === 'time' ? 'timeUp' : 'writtenOff'), detail: lines.join(' ') }); quiet();
+  put_('over-money', got.prize ? say('prize', { n: formatScore(got.prize), all: formatScore(own.credits) }) : say('kept', { all: formatScore(own.credits) })); fill($('again'), won ? 'nextRace' : 'again'); endRound(won, { title: say(got.last ? 'won' : won ? 'youWon' : how === 'time' ? 'timeUp' : 'writtenOff'), detail: sentences(lines, LANG) }); quiet();
 }
 
 function update(dt) {
@@ -96,14 +96,14 @@ const beat_ = { next: 0, n: 0 }; function drums() {
 
 const _T = new THREE.Matrix4(), _P = new THREE.Vector3();
 function draw(dt) {
-  const { me } = race, going = state === 'playing', ahead_ = going && race.count <= 0 ? left : 0, ease = (a, b, k) => THREE.MathUtils.damp(a, b, k, dt); document.body.classList.toggle('playing', going); document.body.classList.toggle('hurt', me.hp < me.tune.hp * 0.35);
+  formPad(); const { me } = race, going = state === 'playing', ahead_ = going && race.count <= 0 ? left : 0, ease = (a, b, k) => THREE.MathUtils.damp(a, b, k, dt); document.body.classList.toggle('playing', going); document.body.classList.toggle('hurt', me.hp < me.tune.hp * 0.35);
   // Cars, a little ahead of the rules' last step so that they move evenly on any screen.
   for (const [c, v] of views) {
     v.position.set(c.x + c.vx * ahead_, c.y, c.z + c.vz * ahead_); const slide = c.vz * Math.cos(c.angle) - c.vx * Math.sin(c.angle), pull = going ? ahead(c) - (v.was ?? 0) : 0; v.was = ahead(c); v.lean = ease(v.lean, clamp(slide * 0.02, -0.14, 0.14), 8); v.dip = ease(v.dip, c.y > 0 ? clamp(c.vy * 0.04, -0.3, 0.3) : clamp(pull * 0.12, -0.05, 0.05), 6);
     v.rotation.set(v.lean, -c.angle, v.dip, 'YXZ'); if (going) for (const w_ of v.wheels) w_.rotation.z -= ahead(c) * dt / 0.36; dent(v, c.dents); if (v.spikes) v.spikes.visible = !!race.perks.spikes; if (c.wreck && !v.burnt) { v.burnt = true; v.traverse(o => { if (o.isMesh) o.material = scorched; }); }
   }
   // The camera: behind the car and a little late, further back when fast, never inside a house. On the title it circles.
-  const fast = speedOf(me); if (state === 'title') { eye.turn += dt * (calm() ? 0 : 0.12); eye.far = 8.5; eye.y = 3.2; } else { const back = isHeld('down') && ahead(me) < -4 ? Math.PI : 0, off = Math.atan2(Math.sin(me.angle + back - eye.turn), Math.cos(me.angle + back - eye.turn)); eye.turn += off * (1 - Math.exp(-(back ? 3 : 4.5) * dt)); eye.far = ease(eye.far, [7.2, 11, 5.4][view] + fast * 0.05, 4); eye.y = ease(eye.y, [2.9, 7, 1.9][view] + me.y * 0.6 + fast * 0.012, 4); }
+  const fast = speedOf(me); if (state === 'title' || (state === 'form' && race.count === 3)) { eye.turn += dt * (calm() ? 0 : 0.12); eye.far = 8.5; eye.y = 3.2; } else { const back = isHeld('down') && ahead(me) < -4 ? Math.PI : 0, off = Math.atan2(Math.sin(me.angle + back - eye.turn), Math.cos(me.angle + back - eye.turn)); eye.turn += off * (1 - Math.exp(-(back ? 3 : 4.5) * dt)); eye.far = ease(eye.far, [7.2, 11, 5.4][view] + fast * 0.05, 4); eye.y = ease(eye.y, [2.9, 7, 1.9][view] + me.y * 0.6 + fast * 0.012, 4); }
   let far = eye.far; const cx = me.x + me.vx * ahead_, cz = me.z + me.vz * ahead_; for (let d = 2; d < eye.far; d += 0.5) { const t = tileAt(race.city, cx - Math.cos(eye.turn) * (d + 0.7), cz - Math.sin(eye.turn) * (d + 0.7)); if (t === BUILDING) { far = Math.max(2.4, d - 0.3); break; } }
   eye.room = Math.min(far, ease(eye.room ?? far, far, 6)); camera.position.set(cx - Math.cos(eye.turn) * eye.room, eye.y + (eye.far - eye.room) * 0.35, cz - Math.sin(eye.turn) * eye.room); camera.lookAt(cx + Math.cos(eye.turn) * 5, 1.1 + me.y * 0.8, cz + Math.sin(eye.turn) * 5); const fov = 62 + (calm() ? 0 : clamp(fast - 14, 0, 26) * 0.6 + (race.perks.turbo ? 8 : 0)); if (Math.abs(camera.fov - fov) > 0.1) { camera.fov = ease(camera.fov, fov, 4); camera.updateProjectionMatrix(); }
   const mx = cx + Math.cos(eye.turn) * 34, mz = cz + Math.sin(eye.turn) * 34; sun.position.set(mx - 40, 78, mz + 34); sun.target.position.set(mx, 0, mz);
@@ -131,18 +131,19 @@ function dials(going) {
 function buildGarage() {
   const button = (box, act) => { const b = document.createElement('button'); b.onclick = act; $(box).append(b); return b; };
   for (const n of [0, 1, 2]) button('grades', () => { own.grade = n; changed(); }); PARTS.forEach((p, n) => button('parts', () => { shop(n); }));
-  $('before').onclick = () => { choose(own, -1); changed(true); }; $('after').onclick = () => { choose(own, 1); changed(true); }; $('to-garage').onclick = toGarage; garage();
+  $('before').onclick = () => { choose(own, -1); changed(true); }; $('after').onclick = () => { choose(own, 1); changed(true); }; $('to-garage').onclick = () => pastForms(toGarage); buildForms(); garage();
 }
 function changed(place_) { keepCareer(); garage(); if (place_) { reset(); urge(`${$('event').textContent}. ${$('about').textContent}`); } }
 function shop(n) { if (buy(own, PARTS[n])) { sound(520, 0.12, 'triangle', 780, 0.16); changed(); reset(); urge($('parts').children[n].textContent); } else { sound(140, 0.1, 'triangle', 100, 0.12); urge(say('tooDear')); } }
 function garage() {
-  const e = EVENTS[own.at]; put_('event', `${own.at + 1}/${EVENTS.length} ${say(`v_${e.id}`)}`); put_('about', say('about', { laps: e.laps, people: e.people, prize: formatScore(e.prize) })); put_('purse', say('purse', { n: formatScore(own.credits) })); for (const id of ['before', 'after']) $(id).disabled = own.open < 2;
+  const e = EVENTS[own.at]; put_('event', `${own.at + 1}/${EVENTS.length} ${say(`v_${e.id}`)}`); put_('about', say('about', { laps: e.laps, people: e.people, prize: formatScore(e.prize) })); put_('purse', say('purse', { n: formatScore(own.credits) })); fill($('to-file'), undecided(own.file) ? 'fileOpen' : 'fileKey'); for (const id of ['before', 'after']) $(id).disabled = own.open < 2;
   [...$('grades').children].forEach((b, n) => { b.textContent = say(`g${n}`); b.classList.toggle('on', own.grade === n); b.setAttribute('aria-pressed', own.grade === n); });
   [...$('parts').children].forEach((b, n) => { const part = PARTS[n], price = priceOf(own, part), key = document.createElement('b'); key.textContent = `${n + 1} `; b.replaceChildren(key, `${say(`b_${part}`)} ${own.parts[part]}/${TOP} · ${price === null ? say('full') : formatScore(price)}`); b.style.opacity = price === null || own.credits >= price ? 1 : 0.6; });
 }
 function toGarage() { show('title'); garage(); reset(); }
 function screenInput(code) {
-  if (state !== 'title') { if (ACTIONS.garage.includes(code)) { toGarage(); return true; } return false; }
+  if (state !== 'title') { if (ACTIONS.garage.includes(code)) { pastForms(toGarage); return true; } if (ACTIONS.action.includes(code)) { toRace(); return true; } return false; }
+  if (ACTIONS.action.includes(code)) { toRace(); return true; } if (ACTIONS.file.includes(code)) { openFile(); return true; }
   for (const [n, k] of ['one', 'two', 'three'].entries()) if (ACTIONS[k].includes(code)) { shop(n); return true; }
   const by = ACTIONS.left.includes(code) ? -1 : ACTIONS.right.includes(code) ? 1 : 0; if (by) { choose(own, by); changed(true); return true; }
   const up = ACTIONS.up.includes(code) ? 1 : ACTIONS.down.includes(code) ? -1 : 0; if (up) { own.grade = clamp(own.grade + up, 0, 2); changed(); urge(say(`g${own.grade}`)); return true; } return false;

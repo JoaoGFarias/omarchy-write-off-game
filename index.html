@@ -36,6 +36,16 @@
   #over-detail { max-width: 720px; line-height: 1.5; margin: 0 auto; }
   [hidden] { display: none !important; }
   #title h1 { margin-bottom: 6px; } #title p { margin: 5px 0; } #title .row { margin: 9px 0; }
+  /* The claim forms: paper in the theme's colours, two holes for the file, ruled lines, and a rubber stamp. */
+  #form { --paper: color-mix(in srgb, var(--foreground) 8%, var(--background)); } #form > div { position: relative; width: min(92vw, 720px); padding: 20px 30px 14px 62px; text-align: left; border-radius: 3px; border: 1px solid var(--edge); background: radial-gradient(circle at 26px 27%, var(--background) 9px, transparent 10px), radial-gradient(circle at 26px 73%, var(--background) 9px, transparent 10px), linear-gradient(90deg, transparent 47px, color-mix(in srgb, var(--red) 55%, transparent) 47px 48px, transparent 48px), var(--paper); box-shadow: 7px 8px 0 -1px color-mix(in srgb, var(--foreground) 16%, var(--background)), 0 14px 40px color-mix(in srgb, #000 45%, transparent); }
+  #form-top { display: flex; justify-content: space-between; margin: 0 !important; padding-bottom: 5px; border-bottom: 3px double var(--edge); font-size: 15px !important; } #form-top span:first-child { font-weight: 700; letter-spacing: 1px; } #form[data-id="stamp"] #form-top span:first-child { text-decoration: line-through 3px var(--red-text); }
+  #form-head { display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 62px; } #form h1 { margin: 0 !important; font-size: 25px; letter-spacing: 0; color: var(--text); }
+  #form-stamp { flex: none; max-width: 46%; box-sizing: border-box; padding: 3px 13px; transform: rotate(-7deg); text-align: center; font-size: 22px; font-weight: 800; letter-spacing: 2px; color: var(--red-text); border: 3px solid; outline: 1px solid; outline-offset: 2px; border-radius: 5px; opacity: .92; } #form-stamp.thump { animation: thump .22s ease-in; } @keyframes thump { from { transform: rotate(-16deg) scale(2.1); opacity: 0; } } #form[data-id="stamp"] #form-stamp { font-size: 30px; }
+  #form-text p { display: grid; grid-template-columns: 9.5em 1fr; gap: 14px; margin: 0; padding: 7px 0; font-size: 16px; line-height: 1.4; border-bottom: 1px dotted var(--edge); } #form-text b { font-weight: 400; color: var(--soft); }
+  #form-way { display: flex; justify-content: center; gap: 12px; margin: 10px 0 0 !important; } #form .row { margin: 12px 0 0; }
+  @media (max-height: 640px) { #form > div { padding: 12px 22px 8px 56px; } #form-head { min-height: 46px; } #form h1 { font-size: 21px; } #form-stamp { font-size: 18px; } #form-text p { padding: 4px 0; font-size: 14px; } }
+  @media (max-height: 420px) { #form > div { width: 97vw; padding: 5px 14px 3px 50px; } #form-top { font-size: 12px !important; padding-bottom: 1px; } #form-head { min-height: 34px; } #form h1 { font-size: 17px; } #form-stamp, #form[data-id="stamp"] #form-stamp { font-size: 14px; padding: 1px 9px; border-width: 2px; } #form-text p { grid-template-columns: 9em 1fr; gap: 10px; padding: 2px 0 !important; margin: 0 !important; font-size: 13px; line-height: 1.3; } #form-way { margin-top: 3px !important; } }
+  @media (max-height: 420px) { #hud { inset: 6px 10px auto 10px; right: auto; font-size: 13px; gap: 5px; max-width: calc(50vw - 62px); } #hud > span, #tip, #gun { padding: 3px 8px; } #panel { inset: auto 10px 5px 10px; font-size: 13px; } #clock { top: 6px; font-size: 26px; padding: 0 12px; } #herald { top: 48px; font-size: 17px; padding: 5px 16px; } #count { font-size: 80px; } #map { right: 10px; top: 8px; width: 116px; height: 116px; } #perks { left: 10px; bottom: 36px; gap: 3px; font-size: 13px; } #perks span { width: 150px; padding: 2px 8px; } .bar { width: 120px; height: 13px; } #garage { font-size: 13px; } #garage p { margin: 1px 0 !important; } #event { font-size: 15px; } #garage .row button { min-width: 9em; } #title p { margin: 1px 0 !important; } }
   #help table { margin: 12px auto; border-spacing: 20px 6px; font-size: 18px; text-align: left; }
 </style>
 <!-- three.js 0.180 and its bloom passes, as one global THREE. Game Vibes keeps
@@ -64,7 +74,7 @@
   </div>
   <p data-say="keysTitle"></p>
   <button id="begin" class="plain" data-say="begin"></button>
-  <p class="dim"><button id="to-options" class="plain" data-say="optionsKey"></button></p>
+  <p class="dim"><button id="to-file" class="plain"></button> <button id="to-options" class="plain" data-say="optionsKey"></button></p>
 </div></div>
 
 <div id="paused" class="screen"><div>
@@ -84,6 +94,14 @@
   <p class="dim"><button id="to-garage" class="plain" data-say="toGarage"></button></p>
 </div></div>
 
+<div id="form" class="screen"><div>
+  <p id="form-top"><span data-say="firm"></span> <span id="form-no"></span></p>
+  <div id="form-head"><h1 id="form-name"></h1><span id="form-stamp"></span></div>
+  <div id="form-text"></div>
+  <div class="row" id="form-sign" role="group" hidden><button id="sign-money" data-say="signMoney"></button><button id="sign-stamp" data-say="signStamp"></button></div>
+  <p id="form-way"><button id="form-before" class="plain" data-say="earlier"></button> <button id="form-on" class="plain"></button> <button id="form-after" class="plain" data-say="later"></button></p>
+</div></div>
+
 <div id="help" class="screen"><div>
   <h1 data-say="controls"></h1>
   <table>
@@ -95,6 +113,7 @@
     <tr><td class="key">Esc / P</td><td data-say="kPause"></td></tr>
     <tr><td class="key">M</td><td data-say="kMute"></td></tr>
     <tr><td class="key">I</td><td data-say="kInfo"></td></tr>
+    <tr><td class="key">L</td><td data-say="kFile"></td></tr>
     <tr><td class="key">O</td><td data-say="kOptions"></td></tr>
   </table>
   <p class="dim" data-say="close"></p>
@@ -121,13 +140,14 @@ const KEY_REPEAT = true;                  // true: a held move key repeats, for 
 const ACTIONS = {
   left: ['ArrowLeft', 'a'], right: ['ArrowRight', 'd'], up: ['ArrowUp', 'w'], down: ['ArrowDown', 's'],
   action: ['Space'], mend: ['e'], tow: ['t'], view: ['c'], one: ['1', 'e'], two: ['2', 't'], three: ['3', 'c'], garage: ['b'], pause: ['Escape', 'p'], leave: ['q'], mute: ['m'], help: ['/', '?'], options: ['o'],
-  info: ['i'],
+  info: ['i'], file: ['l'],
 };
-const PAD = { 1: 'b', 2: 'e', 3: 't', 5: 'c', 6: 'ArrowDown', 7: 'ArrowUp', 8: '?' };      // what a gamepad's other buttons press
+const PAD = { 2: 'e', 3: 't', 5: 'c', 6: 'ArrowDown', 7: 'ArrowUp', 8: '?' };      // what a gamepad's other buttons press
 
 // ---- Kit: what every game shares and can be tested without a page ----------------------------------
 // Languages. words: { en: { key: 'text with {gaps}' or { one, other } }, ... }. English has every key; a
-// language that lacks one falls back to it. wanted: the languages the player prefers, best first.
+// language that lacks one falls back to it. wanted: the languages the player prefers, best first. The country is
+// left out, so zh-TW and zh-HK get Simplified Chinese: easier for their readers than English.
 function pickLanguage(words, wanted) {
   for (const tag of wanted) {
     const short = tag.toLowerCase().split('-')[0];
@@ -142,6 +162,11 @@ function speaker(words, lang) {
     return text.replace(/\{(\w+)\}/g, (gap, name) => typeof gaps[name] === 'number' ? number.format(gaps[name]) : gaps[name] ?? gap);
   };
 }
+
+// Pieces put together the way the language does it, leaving out the empty ones. listed: with commas. sentences:
+// each with a full stop, unless it ends in a mark of its own. Chinese has marks as wide as a letter, and no spaces.
+const listed = (parts, lang) => parts.filter(Boolean).join(lang === 'zh' ? '，' : ', ');
+const sentences = (lines, lang) => lines.filter(Boolean).map(line => /[.!?:。！？：…]$/.test(line) ? line : `${line}${lang === 'zh' ? '。' : '.'}`).join(lang === 'zh' ? '' : ' ');
 
 // Colours are '#rrggbb'. contrast: 1 for the same, 21 for black on white. readable: the colour itself, or as
 // near to it as can be read on the ground it stands on. blend: k of the way from a to b.
@@ -180,14 +205,14 @@ function pacer() {
 }
 
 // Gathers lines for a screen reader and hands them over together, so that none cuts off the one before.
-function caller(wait) {
+function caller(wait, lang) {
   let lines = [], since = 0, last;
   return {
     say(text) { if (text && lines.at(-1) !== text) lines.push(text); },
     next(dt) {
       since += dt;
       if (!lines.length || since < wait) return null;
-      const text = lines.map(line => /[.!?:]$/.test(line) ? line : `${line}.`).join(' ');
+      const text = sentences(lines, lang);
       lines = []; since = 0;
       return last = text === last ? `${text}\u00a0` : text;      // the same words twice would not be read again
     },
@@ -208,7 +233,24 @@ function padKeys(pads, map) {
   }
   return keys;
 }
+
+// Which button a push of the stick goes to, on a screen of them. spots: their middles, in reading order; at: the one
+// chosen now, or -1. Left and right go through all of them; up and down to the nearest in the next row. Both go round.
+function toward(spots, at, way) {
+  if (at < 0) return 0;
+  if (way === 'ArrowRight') return (at + 1) % spots.length;
+  if (way === 'ArrowLeft') return (at + spots.length - 1) % spots.length;
+  const here = spots[at], rows = spots.map(({ y }) => Math.round((y - here.y) / (way === 'ArrowDown' ? 10 : -10)));     // less than half a row apart is the same row
+  const far = i => (rows[i] > 0 ? rows[i] : rows[i] + 1000) * 10000 + Math.abs(spots[i].x - here.x);
+  return spots.reduce((best, _, i) => rows[i] !== 0 && (best === at || far(i) < far(best)) ? i : best, at);
+}
 // Every word the game shows, by language. Texts name keys as {Space}; numbers go in as {n}.
+// The claim forms of the story: h_ heading, k_ rubber stamp, s_ the lines, each as 'label|text'.
+// The claim forms of the story: h_ heading, k_ rubber stamp, s_ the lines, each as 'label|text'.
+// The claim forms of the story: h_ heading, k_ rubber stamp, s_ the lines, each as 'label|text'.
+// The claim forms of the story: h_ heading, k_ rubber stamp, s_ the lines, each as 'label|text'.
+// The claim forms of the story: h_ heading, k_ rubber stamp, s_ the lines, each as 'label|text'.
+// The claim forms of the story: h_ heading, k_ rubber stamp, s_ the lines, each as 'label|text'.
 // v_ races, p_ perks, w_ ways to hit, o_ how a race ended, b_ parts, g0 to g2 grades.
 const WORDS = {
   en: {
@@ -220,36 +262,112 @@ const WORDS = {
     youWon: 'YOU WIN', won: 'CHAMPION', timeUp: 'OUT OF TIME', writtenOff: 'WRITTEN OFF', o_laps: 'You finished in place {n}.', o_rivals: 'No rival can drive any more.', o_streets: 'Nobody is left in the streets.', o_time: 'The clock ran out.', o_writeoff: 'You could not pay for another rebuild.', tally: '{killed} of {crowd} people run over, {wrecks} cars wrecked.', prize: 'Prize {n}. You now have {all} credits.', kept: 'You now have {all} credits.', opened: 'Next: {name}.', champion: 'The insurers have stopped answering the phone.',
     v_market: 'Market Day', v_docks: 'Dockside Dash', v_bridges: 'Two Bridges', v_crescent: 'Crescent Crush', v_hospital: 'Hospital Run', v_eight: 'Crossed Eight', v_parade: 'Carnival Parade', v_final: 'The Last Claim', optBlood: 'Blood', blood0: 'Red', blood1: 'Green', blood2: 'None',
     p_repair: 'Repaired', p_time: '20 more seconds', p_cash: '500 credits', p_turbo: 'Turbo', p_spikes: 'Spikes', p_slow: 'Slow world', p_magnet: 'People magnet', p_heavy: 'Heavy as a tank', p_shock: 'Shock field', p_frozen: 'Frozen crowd', p_big: 'Big people', p_bouncy: 'Bouncy car', p_hops: 'Hiccups', p_ice: 'Tyres of ice', p_quick: 'Quick feet',
+    firm: 'Everlast Mutual', kFile: 'Open the claims file, on the title', fileKey: 'Claims file {L}', fileOpen: 'Claims file {L}: you have not decided', formNo: 'Form {n} of {of}', putAway: 'Put it away {Space}', decideLater: 'Decide later {Esc}', signMoney: 'Take the money', signStamp: 'Stamp Everlast',
+    h_b0: 'Notice of dismissal', k_b0: 'SACKED', s_b0: 'To|Dot Crupper, claims assessor for 40 years\nReason|Your pension was due next week. We have prevented it.\nHanded in|One mug, one cardigan\nMissing|One rubber stamp\nYour note|No job, no pension, one car. Market Day pays prize money. Nan Slaughter is racing too. In your first year you refused her claim: a piano fell on her car. “Parked under music.”',
+    h_a0: 'Receipt for prize money', k_a0: 'PAID', s_a0: 'Paid to|Dot Crupper\nPaid by|A firm that would rather not say\nNan says|“Forty years I’ve waited to ram you. No appeal, your letter said. Clause 40.” Then she turns the receipt over. It is Everlast’s paper. You should know. You chose it, because it was the cheapest.',
+    h_b1: 'Claim: one wet lorry', k_b1: 'WRITE-OFF', s_b1: 'Claimant|Duke Diesel, lorry\nIncident|He parked on the quay. The tide came in.\nDecision|Refused. The sea was there first.\nAppeal|None. Clause 40.\nYour note|He has sent you a card every Christmas since. They arrive damp.',
+    h_a1: 'Contents of glovebox', k_a1: 'REMINDER', s_a1: 'Found|One betting slip, dry\nThe bet|That the lorry will sink\nPlaced by|Everlast Mutual, the day before the tide\nDuke says|“They insured me. Then they bet against me.”\nFirst reminder|Our records show that you still have a rubber stamp. Kindly return it.',
+    h_b2: 'Claim: one windscreen', k_b2: 'WRITE-OFF', s_b2: 'Claimant|Polly Carbonate, racing car\nIncident|One bird, one windscreen, 200 km/h\nDecision|Refused. The bird was also a customer.\nAppeal|None. Clause 40.\nYour note|She had the letter laminated. It is now the windscreen.',
+    h_a2: 'Change of address', k_a2: 'NOTED', s_a2: 'Race office|Everlast House, third floor\nPolly says|“I went to complain about the race. It was the desk where I complained about the windscreen. Same pen, same little chain.”\nYour note|So Everlast runs the races. You know that pen. It has never worked.',
+    h_b3: 'Claim: one hearse', k_b3: 'WRITE-OFF', s_b3: 'Claimant|Gerald Grimm, hearse\nIncident|Hit from behind on the way to a funeral\nDecision|Refused. The passenger made no complaint.\nAppeal|None. Clause 40.\nYour note|He has sent lilies, in memory of your career. Also an invoice for the lilies.',
+    h_a3: 'Policy schedule', k_a3: 'IN FORCE', s_a3: 'Insured|The whole city: every lamp post, stall and bin\nInsurer|Everlast Mutual\nPays out to|The champion of the races, and nobody else\nChampions so far|None\nSecond reminder|The stamp, please. We will pay the postage.',
+    h_b4: 'Claim: one taxi', k_b4: 'WRITE-OFF', s_b4: 'Claimant|Captain Kerb, taxi\nIncident|Struck by an ambulance outside the hospital\nDecision|Refused. He was already where he needed to be.\nAppeal|None. Clause 40.\nYour note|He never stopped the meter. As of today you owe him 1,204,310 credits.',
+    h_a4: 'Taxi receipt', k_a4: 'COPY', s_a4: 'Passengers|The board of Everlast, most Fridays\nOverheard|“We insure the city, bet on the wreckage and keep the premiums. What could go wrong?”\nThen|“Somebody could win.” Laughter. A large tip, claimed as expenses.',
+    h_b5: 'Claim: one ice-cream van', k_b5: 'WRITE-OFF', s_b5: 'Claimant|Mister Drippy, ice-cream van\nIncident|Freezer failed, at the beach, in August\nDecision|Refused. Stock declared as ice cream, found to be soup.\nAppeal|None. Clause 40.\nYour note|His chimes now play a funeral march. Gerald Grimm wants royalties.',
+    h_a5: 'Accounts, page 40', k_a5: 'INTERNAL', s_a5: 'Refused claims|Set aside, with interest, in one pot\nThe pot goes to|See policy: the champion\nMister Drippy says|“So we have all been racing for our own money.”\nThird reminder|500 credits for the stamp. It has sentimental value.\nYour note|Everlast does not cover sentimental value. Page 3.',
+    h_b6: 'Special offer', k_b6: 'URGENT', s_b6: 'From|The board of Everlast Mutual\nOffer|Your full pension, today\nIn return|One rubber stamp, and you stop winning\nYour note|Nobody swaps a pension for a stamp. For the first time you take a proper look at it. On the handle, very small: No. 1.',
+    h_a6: 'Valuation', k_a6: 'CONFIDENTIAL', s_a6: 'Owed to a champion|The city, the pot, and forty years of interest\nEverlast’s funds|Less than that\nResult|One more win and the company is finished\nNan says|“I’m sitting out the final.” She has borrowed the company rulebook. She has reached clause 40, and she is laughing.',
+    h_b7: 'Claim: the last one', k_b7: 'OPEN', s_b7: 'Claimant|Dot Crupper, coupé\nIncident|About to happen\nCause|Everlast Mutual\nRivals|Five old claims. They would still like to beat you. Fair enough.\nAbsent|Nan Slaughter, parked outside Everlast House with the rulebook and the engine running\nFinal reminder|THE STAMP.',
+    h_a7: 'Offer of settlement', k_a7: 'SIGN HERE', s_a7: 'Winner|Dot Crupper, champion\nEverlast|Cannot pay. Offers a handsome sum, for you alone, if you sign and hand in the stamp.\nNan reads clause 40|“Whatever stamp No. 1 calls a write-off is a write-off. No appeal.” Nowhere does it say that it has to be a car.',
+    h_money: 'Case settled', k_money: 'WRITE-OFF', s_money: 'Paid|A handsome sum, all yours. Please allow 40 working days.\nHanded in|One rubber stamp\nOther news|Everlast is now called Everlaster. Same desk, same pen.\nYour car|Rammed on the way home. You put in a claim.\nDecision|Refused. No appeal. Clause 40.',
+    h_stamp: 'Assessor’s report', k_stamp: 'WRITE-OFF', s_stamp: 'Item|Everlast Mutual, one insurance company, used\nDamage|Front, rear and moral\nDecision|Write-off. No appeal. Clause 40.\nPaid out|Piano, tide, bird, funeral, fare and ice cream, with interest\nYour pension|First in the queue. You signed for it with a pen that works.\nYour note|Nan drove you home. You kept the stamp.',
   },
   pt: {
     title: 'Write-Off', goal: 'Complete as voltas, destrua todos os rivais ou esvazie as ruas. Qualquer um deles vence.', adult: 'Para adultos: violência cômica e muito sangue. Há outras cores nas opções.',
     keysTitle: '{← →} escolher a corrida · {?} todos os controles', earlier: '‹ Anterior', later: 'Seguinte ›', about: '{laps} voltas, {people} pessoas na rua, prêmio {prize}', purse: 'Você tem {n} créditos', full: 'máximo', tooDear: 'Créditos insuficientes', toGarage: 'Garagem {B}', nextRace: 'Pressione {Space} para a próxima corrida',
     kDrive: 'Acelerar, frear, dar ré e virar', kHand: 'Freio de mão, para derrapar', kMend: 'Consertar o carro, por créditos', kTow: 'Ser rebocado de volta à rua', kView: 'Mudar a câmera', g0: 'Fácil', g1: 'Normal', g2: 'Difícil', b_engine: 'Motor', b_armour: 'Blindagem', b_ram: 'Aríete',
     go: 'JÁ!', chain: '{n} seguidos', old: 'Aposentado!', w_air: 'no ar', w_back: 'de ré', w_side: 'de lado', wrecked: '{who}: perda total!', outNow: '{who} está fora da corrida', lapNow: 'Volta {n} de {of}', rebuilt: 'Reconstruído por {n} créditos', towed: 'Rebocado por {n} créditos', failing: 'O carro está falhando', seconds: 'Faltam {n} segundos',
-    lapOf: 'Volta {n}/{of}', placeOf: 'Posição {n}', crowdLeft: 'Pessoas {n}', foesLeft: 'Rivais {n}', tipReady: 'Prepare-se', tipMend: 'Segure {E} para consertar', tipTow: 'Preso? {T} chama o reboque', stands: 'Faltam {clock} segundos. Volta {lap} de {of}, posição {place}. {foes} rivais, {crowd} pessoas. O carro está em {hp} por cento.',
-    youWon: 'VOCÊ VENCEU', won: 'CAMPEÃO', timeUp: 'TEMPO ESGOTADO', writtenOff: 'PERDA TOTAL', o_laps: 'Você terminou na posição {n}.', o_rivals: 'Nenhum rival consegue mais dirigir.', o_streets: 'Não sobrou ninguém nas ruas.', o_time: 'O tempo acabou.', o_writeoff: 'Você não pôde pagar outra reconstrução.', tally: '{killed} de {crowd} pessoas atropeladas, {wrecks} carros destruídos.', prize: 'Prêmio {n}. Agora você tem {all} créditos.', kept: 'Agora você tem {all} créditos.', opened: 'A seguir: {name}.', champion: 'As seguradoras pararam de atender o telefone.',
+    lapOf: 'Volta {n}/{of}', placeOf: 'Posição {n}', crowdLeft: 'Pessoas {n}', foesLeft: 'Rivais {n}', tipReady: 'Prepare-se', tipMend: 'Segure {E} para consertar', tipTow: 'Presa? {T} chama o reboque', stands: 'Faltam {clock} segundos. Volta {lap} de {of}, posição {place}. {foes} rivais, {crowd} pessoas. O carro está em {hp} por cento.',
+    youWon: 'VOCÊ VENCEU', won: 'CAMPEÃ', timeUp: 'TEMPO ESGOTADO', writtenOff: 'PERDA TOTAL', o_laps: 'Você terminou na posição {n}.', o_rivals: 'Nenhum rival consegue mais dirigir.', o_streets: 'Não sobrou ninguém nas ruas.', o_time: 'O tempo acabou.', o_writeoff: 'Você não pôde pagar outra reconstrução.', tally: '{killed} de {crowd} pessoas atropeladas, {wrecks} carros destruídos.', prize: 'Prêmio {n}. Agora você tem {all} créditos.', kept: 'Agora você tem {all} créditos.', opened: 'A seguir: {name}.', champion: 'As seguradoras pararam de atender o telefone.',
     v_market: 'Dia de Feira', v_docks: 'Corrida das Docas', v_bridges: 'Duas Pontes', v_crescent: 'Aperto do Crescente', v_hospital: 'Rota do Hospital', v_eight: 'Oito Cruzado', v_parade: 'Desfile de Carnaval', v_final: 'O Último Sinistro', optBlood: 'Sangue', blood0: 'Vermelho', blood1: 'Verde', blood2: 'Nenhum',
     p_repair: 'Consertado', p_time: 'Mais 20 segundos', p_cash: '500 créditos', p_turbo: 'Turbo', p_spikes: 'Espinhos', p_slow: 'Mundo lento', p_magnet: 'Ímã de gente', p_heavy: 'Pesado como um tanque', p_shock: 'Campo elétrico', p_frozen: 'Multidão congelada', p_big: 'Gente grande', p_bouncy: 'Carro quicante', p_hops: 'Soluços', p_ice: 'Pneus de gelo', p_quick: 'Pés ligeiros',
+    firm: 'Everlast Mutual', kFile: 'Abrir a pasta de sinistros, no início', fileKey: 'Pasta de sinistros {L}', fileOpen: 'Pasta de sinistros {L}: falta a sua decisão', formNo: 'Formulário {n} de {of}', putAway: 'Guardar {Space}', decideLater: 'Decidir depois {Esc}', signMoney: 'Aceitar o dinheiro', signStamp: 'Carimbar a Everlast',
+    h_b0: 'Aviso de demissão', k_b0: 'DEMITIDA', s_b0: 'Para|Dot Crupper, reguladora de sinistros há 40 anos\nMotivo|Sua aposentadoria sairia na semana que vem. Conseguimos evitar.\nDevolvidos|Uma caneca, um casaquinho\nFaltando|Um carimbo\nSua anotação|Sem emprego, sem aposentadoria, com carro. O Dia de Feira paga prêmio. Nan Slaughter também corre. No seu primeiro ano, você negou o pedido dela: caiu um piano no carro. “Estacionou debaixo de música.”',
+    h_a0: 'Recibo do prêmio', k_a0: 'PAGO', s_a0: 'Pago a|Dot Crupper\nPago por|Uma empresa que prefere não se identificar\nNan diz|“Quarenta anos esperando para bater em você. Sem recurso, dizia a carta. Cláusula 40.” Depois ela vira o recibo. O papel é da Everlast. Você conhece bem: foi você quem escolheu, por ser o mais barato.',
+    h_b1: 'Sinistro: um caminhão molhado', k_b1: 'PERDA TOTAL', s_b1: 'Segurado|Duke Diesel, caminhão\nOcorrência|Estacionou no cais. A maré subiu.\nDecisão|Negado. O mar chegou primeiro.\nRecurso|Não cabe. Cláusula 40.\nSua anotação|Desde então, ele manda um cartão todo Natal. Chega sempre úmido.',
+    h_a1: 'Conteúdo do porta-luvas', k_a1: 'AVISO', s_a1: 'Encontrado|Um bilhete de aposta, seco\nAposta|O caminhão afunda\nFeita por|Everlast Mutual, na véspera da maré\nDuke diz|“Primeiro me seguram, depois apostam contra mim.”\n1º aviso|Consta que a senhora ainda tem um carimbo. Pedimos a devolução.',
+    h_b2: 'Sinistro: um para-brisa', k_b2: 'PERDA TOTAL', s_b2: 'Segurada|Polly Carbonate, carro de corrida\nOcorrência|Um pássaro, um para-brisa, 200 km/h\nDecisão|Negado. O pássaro também era cliente, e estava em dia.\nRecurso|Não cabe. Cláusula 40.\nSua anotação|Ela plastificou a carta. Hoje a carta é o para-brisa.',
+    h_a2: 'Mudança de endereço', k_a2: 'CONFERE', s_a2: 'Escritório das corridas|Edifício Everlast, terceiro andar\nPolly diz|“Fui reclamar da corrida. Era o mesmo balcão onde reclamei do para-brisa. Pediram firma reconhecida em cartório. De novo.”\nSua anotação|Então as corridas são da Everlast. A firma reconhecida foi ideia sua.',
+    h_b3: 'Sinistro: um carro fúnebre', k_b3: 'PERDA TOTAL', s_b3: 'Segurado|Gerald Grimm, carro fúnebre\nOcorrência|Batida na traseira, a caminho do enterro\nDecisão|Negado. O passageiro não reclamou.\nRecurso|Não cabe. Cláusula 40.\nSua anotação|Ele mandou pêsames pela sua carreira. Com coroa de flores. E com o boleto da coroa.',
+    h_a3: 'Condições da apólice', k_a3: 'EM VIGOR', s_a3: 'Segurado|A cidade inteira: postes, barracas e lixeiras\nSeguradora|Everlast Mutual\nPaga a|Quem vencer o campeonato, e mais ninguém\nVencedores até hoje|Nenhum\n2º aviso|O carimbo, por favor. O frete é por nossa conta.',
+    h_b4: 'Sinistro: um táxi', k_b4: 'PERDA TOTAL', s_b4: 'Segurado|Captain Kerb, táxi\nOcorrência|Atingido por uma ambulância na porta do hospital\nDecisão|Negado. Ele já estava no lugar certo.\nRecurso|Não cabe. Cláusula 40.\nSua anotação|Ele nunca desligou o taxímetro, e está em bandeira dois. Você já deve 1.204.310 créditos.',
+    h_a4: 'Recibo de táxi', k_a4: '2ª VIA', s_a4: 'Passageiros|A diretoria da Everlast, quase toda sexta\nOuviu-se|“A gente segura a cidade, aposta no estrago e fica com as parcelas. O que pode dar errado?”\nDepois|“Alguém ganhar.” Risadas. Gorjeta gorda, lançada como despesa.',
+    h_b5: 'Sinistro: um carro de sorvete', k_b5: 'PERDA TOTAL', s_b5: 'Segurado|Mister Drippy, carro de sorvete\nOcorrência|O freezer pifou, na praia, em janeiro\nDecisão|Negado. Declarado como sorvete, periciado como vitamina.\nRecurso|Não cabe. Cláusula 40.\nSua anotação|A musiquinha dele agora é uma marcha fúnebre. Gerald Grimm quer direitos autorais.',
+    h_a5: 'Contas, página 40', k_a5: 'USO INTERNO', s_a5: 'Pedidos negados|Guardados, com juros, num bolo só\nO bolo vai para|Ver apólice: quem vencer o campeonato\nMister Drippy diz|“Então a gente está correndo atrás do nosso próprio dinheiro.”\n3º aviso|500 créditos pelo carimbo. Tem valor sentimental.\nSua anotação|A Everlast não cobre valor sentimental. Página 3.',
+    h_b6: 'Proposta especial', k_b6: 'URGENTE', s_b6: 'De|Diretoria da Everlast Mutual\nOferta|Sua aposentadoria integral, hoje mesmo\nEm troca|Um carimbo, e a senhora para de ganhar\nSua anotação|Ninguém troca aposentadoria por carimbo. Pela primeira vez, você olha bem para ele. No cabo, bem pequeno: nº 1.',
+    h_a6: 'Avaliação', k_a6: 'CONFIDENCIAL', s_a6: 'Devido a quem vencer|A cidade, o bolo e quarenta anos de juros\nCaixa da Everlast|Menos que isso\nResultado|Mais uma vitória sua e a empresa quebra\nNan diz|“Na final eu não corro.” Ela pegou emprestado o estatuto da empresa. Chegou à cláusula 40 e está rindo.',
+    h_b7: 'Sinistro: o último', k_b7: 'EM ABERTO', s_b7: 'Segurada|Dot Crupper, cupê\nOcorrência|Prestes a acontecer\nCausa|Everlast Mutual\nRivais|Cinco pedidos antigos. Ainda querem ganhar de você. É justo.\nAusente|Nan Slaughter, parada na porta da Everlast com o estatuto e o motor ligado\nÚltimo aviso|O CARIMBO.',
+    h_a7: 'Proposta de acordo', k_a7: 'ASSINE AQUI', s_a7: 'Vencedora|Dot Crupper, campeã\nEverlast|Não tem como pagar. Oferece uma bela quantia, só para você, em troca da assinatura e do carimbo.\nNan lê a cláusula 40|“O que o carimbo nº 1 declarar perda total é perda total, sem recurso.” Em lugar nenhum diz que precisa ser um carro.',
+    h_money: 'Acordo fechado', k_money: 'PERDA TOTAL', s_money: 'Pago|Uma bela quantia, toda sua. Prazo: 40 dias úteis.\nDevolvido|Um carimbo\nOutros|A Everlast agora se chama Everlast Com Você. Mesmo balcão, mesma firma reconhecida.\nSeu carro|Levou uma batida na volta para casa. Você abre um pedido.\nDecisão|Negado. Sem recurso. Cláusula 40.',
+    h_stamp: 'Laudo de vistoria', k_stamp: 'PERDA TOTAL', s_stamp: 'Objeto|Everlast Mutual, seguradora, usada\nDanos|Dianteiros, traseiros e morais\nDecisão|Perda total. Sem recurso. Cláusula 40.\nPagos|Piano, maré, pássaro, enterro, táxi e sorvete, com juros\nSua aposentadoria|Primeira da fila. Sem passar no cartório.\nSua anotação|Nan levou você para casa. O carimbo ficou com você.',
   },
   es: {
     title: 'Write-Off', goal: 'Completa las vueltas, destroza a todos los rivales o vacía las calles. Cualquiera de las tres gana.', adult: 'Para adultos: violencia cómica y mucha sangre. Hay otros colores en las opciones.',
     keysTitle: '{← →} elegir carrera · {?} todos los controles', earlier: '‹ Anterior', later: 'Siguiente ›', about: '{laps} vueltas, {people} personas en la calle, premio {prize}', purse: 'Tienes {n} créditos', full: 'máximo', tooDear: 'No hay créditos suficientes', toGarage: 'Garaje {B}', nextRace: 'Pulsa {Space} para la próxima carrera',
     kDrive: 'Acelerar, frenar, marcha atrás y girar', kHand: 'Freno de mano, para derrapar', kMend: 'Reparar el coche, por créditos', kTow: 'Que la grúa te devuelva a la calle', kView: 'Cambiar la cámara', g0: 'Fácil', g1: 'Normal', g2: 'Difícil', b_engine: 'Motor', b_armour: 'Blindaje', b_ram: 'Ariete',
     go: '¡YA!', chain: '{n} seguidos', old: '¡Pensionista!', w_air: 'en el aire', w_back: 'marcha atrás', w_side: 'de lado', wrecked: '{who}: ¡siniestro total!', outNow: '{who} está fuera de la carrera', lapNow: 'Vuelta {n} de {of}', rebuilt: 'Reconstruido por {n} créditos', towed: 'Remolcado por {n} créditos', failing: 'El coche está fallando', seconds: 'Quedan {n} segundos',
-    lapOf: 'Vuelta {n}/{of}', placeOf: 'Puesto {n}', crowdLeft: 'Personas {n}', foesLeft: 'Rivales {n}', tipReady: 'Prepárate', tipMend: 'Mantén {E} para reparar', tipTow: '¿Atascado? {T} llama a la grúa', stands: 'Quedan {clock} segundos. Vuelta {lap} de {of}, puesto {place}. {foes} rivales, {crowd} personas. El coche está al {hp} por ciento.',
+    lapOf: 'Vuelta {n}/{of}', placeOf: 'Puesto {n}', crowdLeft: 'Personas {n}', foesLeft: 'Rivales {n}', tipReady: 'Prepárate', tipMend: 'Mantén {E} para reparar', tipTow: '¿Atascada? {T} llama a la grúa', stands: 'Quedan {clock} segundos. Vuelta {lap} de {of}, puesto {place}. {foes} rivales, {crowd} personas. El coche está al {hp} por ciento.',
     youWon: 'HAS GANADO', won: 'CAMPEONATO GANADO', timeUp: 'SIN TIEMPO', writtenOff: 'SINIESTRO TOTAL', o_laps: 'Has acabado en el puesto {n}.', o_rivals: 'Ningún rival puede seguir conduciendo.', o_streets: 'No queda nadie en las calles.', o_time: 'Se acabó el tiempo.', o_writeoff: 'No pudiste pagar otra reconstrucción.', tally: '{killed} de {crowd} personas atropelladas, {wrecks} coches destrozados.', prize: 'Premio {n}. Ahora tienes {all} créditos.', kept: 'Ahora tienes {all} créditos.', opened: 'Siguiente: {name}.', champion: 'Las aseguradoras ya no contestan al teléfono.',
     v_market: 'Día de Mercado', v_docks: 'Carrera del Muelle', v_bridges: 'Dos Puentes', v_crescent: 'Apretón del Crescent', v_hospital: 'Ruta del Hospital', v_eight: 'Ocho Cruzado', v_parade: 'Desfile de Carnaval', v_final: 'El Último Parte', optBlood: 'Sangre', blood0: 'Roja', blood1: 'Verde', blood2: 'Ninguna',
     p_repair: 'Reparado', p_time: '20 segundos más', p_cash: '500 créditos', p_turbo: 'Turbo', p_spikes: 'Pinchos', p_slow: 'Mundo lento', p_magnet: 'Imán de gente', p_heavy: 'Pesado como un tanque', p_shock: 'Campo eléctrico', p_frozen: 'Gente congelada', p_big: 'Gente grande', p_bouncy: 'Coche saltarín', p_hops: 'Hipo', p_ice: 'Neumáticos de hielo', p_quick: 'Pies ligeros',
+    firm: 'Everlast Mutual', kFile: 'Abrir la carpeta de siniestros, al inicio', fileKey: 'Carpeta de siniestros {L}', fileOpen: 'Carpeta de siniestros {L}: falta tu decisión', formNo: 'Formulario {n} de {of}', putAway: 'Guardar {Space}', decideLater: 'Decidir más tarde {Esc}', signMoney: 'Aceptar el dinero', signStamp: 'Sellar a Everlast',
+    h_b0: 'Carta de despido', k_b0: 'DESPEDIDA', s_b0: 'Para|Dot Crupper, perita durante 40 años\nMotivo|Su pensión empezaba la semana que viene. Lo hemos evitado.\nDevuelto|Una taza, una rebeca\nPendiente|Un sello de goma\nTu nota|Sin trabajo ni pensión, pero con coche. El Día de Mercado da premio. Corre Nan Slaughter: en tu primer año le rechazaste un parte. Le cayó un piano en el coche. «Aparcó bajo la música».',
+    h_a0: 'Recibo del premio', k_a0: 'PAGADO', s_a0: 'Pagado a|Dot Crupper\nPagado por|Una empresa que prefiere no decir su nombre\nNan dice|«Cuarenta años esperando para embestirte. Sin recurso, decía tu carta. Cláusula 40». Luego le da la vuelta al recibo. El papel es de Everlast. Cómo no vas a conocerlo: lo elegiste tú, por ser el más barato.',
+    h_b1: 'Parte: un camión mojado', k_b1: 'SINIESTRO TOTAL', s_b1: 'Cliente|Duke Diesel, camión\nHechos|Aparcó en el muelle. Subió la marea.\nDecisión|Rechazado. El mar estaba antes.\nRecurso|No cabe. Cláusula 40.\nTu nota|Desde entonces te felicita cada Navidad. Las postales llegan mojadas.',
+    h_a1: 'Contenido de la guantera', k_a1: 'AVISO', s_a1: 'Hallado|Un boleto de apuestas, seco\nApuesta|El camión se hunde\nApostante|Everlast Mutual, la víspera de la marea\nDuke dice|«Primero me aseguran y luego apuestan contra mí».\nPrimer aviso|Nos consta que aún tiene un sello de goma. Le rogamos que lo devuelva.',
+    h_b2: 'Parte: un parabrisas', k_b2: 'SINIESTRO TOTAL', s_b2: 'Cliente|Polly Carbonate, coche de carreras\nHechos|Un pájaro, un parabrisas, 200 km/h\nDecisión|Rechazado. El pájaro también era cliente, y de los que pagan.\nRecurso|No cabe. Cláusula 40.\nTu nota|Plastificó la carta. Ahora la carta es el parabrisas.',
+    h_a2: 'Cambio de domicilio', k_a2: 'COMPROBADO', s_a2: 'Oficina de carreras|Edificio Everlast, tercera planta\nPolly dice|«Fui a quejarme de la carrera. Era la ventanilla donde me quejé del parabrisas. Y me dijeron lo mismo: vuelva usted mañana».\nTu nota|Así que las carreras son de Everlast. Lo de «mañana» fue idea tuya.',
+    h_b3: 'Parte: un coche fúnebre', k_b3: 'SINIESTRO TOTAL', s_b3: 'Cliente|Gerald Grimm, coche fúnebre\nHechos|Lo embistieron por detrás camino de un entierro\nDecisión|Rechazado. El pasajero no presentó queja.\nRecurso|No cabe. Cláusula 40.\nTu nota|Te ha dado el pésame por tu carrera. Con corona de flores. Y con la factura de la corona.',
+    h_a3: 'Condiciones de la póliza', k_a3: 'EN VIGOR', s_a3: 'Asegurado|La ciudad entera: farolas, puestos y papeleras\nAsegurador|Everlast Mutual\nPaga a|Quien gane el campeonato, y a nadie más\nGanadores hasta hoy|Ninguno\nSegundo aviso|El sello, por favor. El otro sello, el de correos, lo ponemos nosotros.',
+    h_b4: 'Parte: un taxi', k_b4: 'SINIESTRO TOTAL', s_b4: 'Cliente|Captain Kerb, taxi\nHechos|Lo embistió una ambulancia en la puerta del hospital\nDecisión|Rechazado. Ya había llegado a su destino.\nRecurso|No cabe. Cláusula 40.\nTu nota|Nunca paró el taxímetro. A día de hoy le debes 1.204.310 créditos.',
+    h_a4: 'Recibo de taxi', k_a4: 'COPIA', s_a4: 'Pasajeros|El consejo de Everlast, casi todos los viernes\nSe oyó|«Aseguramos la ciudad, apostamos al destrozo y cobramos las primas. ¿Qué puede salir mal?»\nDespués|«Que gane alguien». Risas. Buena propina, a gastos de empresa.',
+    h_b5: 'Parte: un camión de helados', k_b5: 'SINIESTRO TOTAL', s_b5: 'Cliente|Mister Drippy, camión de helados\nHechos|Se averió el congelador, en la playa, en agosto\nDecisión|Rechazado. Declaró helado. Se halló gazpacho.\nRecurso|No cabe. Cláusula 40.\nTu nota|Su musiquilla es ahora una marcha fúnebre. Gerald Grimm quiere cobrar derechos.',
+    h_a5: 'Cuentas, página 40', k_a5: 'INTERNO', s_a5: 'Partes rechazados|Apartados, con intereses, en un solo bote\nEl bote es para|Véase la póliza: quien gane el campeonato\nMister Drippy dice|«O sea, que corremos todos por nuestro propio dinero».\nTercer aviso|500 créditos por el sello. Tiene valor sentimental.\nTu nota|Everlast no cubre el valor sentimental. Página 3.',
+    h_b6: 'Oferta especial', k_b6: 'URGENTE', s_b6: 'De|El consejo de Everlast Mutual\nOferta|Su pensión completa, hoy mismo\nA cambio|Un sello de goma, y que deje de ganar\nTu nota|Nadie cambia una pensión por un sello. Por primera vez lo miras bien. En el mango, muy pequeño: n.º 1.',
+    h_a6: 'Tasación', k_a6: 'CONFIDENCIAL', s_a6: 'Le toca a quien gane|La ciudad, el bote y cuarenta años de intereses\nFondos de Everlast|Menos que eso\nResultado|Otra victoria tuya y la empresa se hunde\nNan dice|«Conmigo no contéis para la final». Se ha llevado los estatutos de la empresa. Va por la cláusula 40 y se está riendo.',
+    h_b7: 'Parte: el último', k_b7: 'ABIERTO', s_b7: 'Cliente|Dot Crupper, cupé\nHechos|A punto de ocurrir\nCausa|Everlast Mutual\nRivales|Cinco partes antiguos. Siguen queriendo ganarte. Es justo.\nAusente|Nan Slaughter, aparcada ante Everlast con los estatutos y el motor en marcha\nÚltimo aviso|EL SELLO.',
+    h_a7: 'Oferta de acuerdo', k_a7: 'FIRME AQUÍ', s_a7: 'Ganadora|Dot Crupper, campeona\nEverlast|No puede pagar. Te ofrece una buena suma, solo para ti, a cambio de tu firma y del sello.\nNan lee la cláusula 40|«Lo que el sello n.º 1 declare siniestro total, lo es, sin recurso». En ninguna parte dice que tenga que ser un coche.',
+    h_money: 'Acuerdo cerrado', k_money: 'SINIESTRO TOTAL', s_money: 'Pagado|Una buena suma, toda para ti. Plazo: 40 días hábiles.\nDevuelto|Un sello de goma\nOtros|Everlast se llama ahora Everlast Cercana. La misma ventanilla. Vuelva usted mañana.\nTu coche|Te lo embisten de camino a casa. Das parte.\nDecisión|Rechazado. Sin recurso. Cláusula 40.',
+    h_stamp: 'Informe pericial', k_stamp: 'SINIESTRO TOTAL', s_stamp: 'Objeto|Everlast Mutual, aseguradora, de segunda mano\nDaños|Delanteros, traseros y morales\nDecisión|Siniestro total. Sin recurso. Cláusula 40.\nPagado|Piano, marea, pájaro, entierro, taxi y helados, con intereses\nTu pensión|La primera de la cola. Hoy, no mañana.\nTu nota|Nan te llevó a casa. El sello te lo quedaste tú.',
   },
   fr: {
     title: 'Write-Off', goal: 'Finissez les tours, détruisez tous les rivaux ou videz les rues. Un seul des trois suffit pour gagner.', adult: 'Pour adultes : violence comique et beaucoup de sang. D’autres couleurs dans les options.',
     keysTitle: '{← →} choisir une course · {?} toutes les commandes', earlier: '‹ Précédente', later: 'Suivante ›', about: '{laps} tours, {people} personnes dehors, prix {prize}', purse: 'Vous avez {n} crédits', full: 'au maximum', tooDear: 'Pas assez de crédits', toGarage: 'Garage {B}', nextRace: 'Appuyez sur {Space} pour la course suivante',
     kDrive: 'Accélérer, freiner, reculer et tourner', kHand: 'Frein à main, pour glisser', kMend: 'Réparer la voiture, contre des crédits', kTow: 'Se faire remorquer jusqu’à la rue', kView: 'Changer de vue', g0: 'Facile', g1: 'Normal', g2: 'Difficile', b_engine: 'Moteur', b_armour: 'Blindage', b_ram: 'Bélier',
-    go: 'PARTEZ !', chain: '{n} d’affilée', old: 'Retraité !', w_air: 'en l’air', w_back: 'en marche arrière', w_side: 'de côté', wrecked: '{who} : bon pour la casse !', outNow: '{who} est hors course', lapNow: 'Tour {n} sur {of}', rebuilt: 'Remis à neuf pour {n} crédits', towed: 'Remorqué pour {n} crédits', failing: 'La voiture lâche', seconds: 'Encore {n} secondes',
-    lapOf: 'Tour {n}/{of}', placeOf: 'Place {n}', crowdLeft: 'Passants {n}', foesLeft: 'Rivaux {n}', tipReady: 'Préparez-vous', tipMend: 'Maintenez {E} pour réparer', tipTow: 'Coincé ? {T} appelle la dépanneuse', stands: 'Encore {clock} secondes. Tour {lap} sur {of}, place {place}. {foes} rivaux, {crowd} passants. La voiture est à {hp} pour cent.',
+    go: 'PARTEZ !', chain: '{n} d’affilée', old: 'Retraité !', w_air: 'en l’air', w_back: 'en marche arrière', w_side: 'de côté', wrecked: '{who} : bon pour la casse !', outNow: '{who} est hors course', lapNow: 'Tour {n} sur {of}', rebuilt: 'Remise à neuf pour {n} crédits', towed: 'Remorquée pour {n} crédits', failing: 'La voiture lâche', seconds: 'Encore {n} secondes',
+    lapOf: 'Tour {n}/{of}', placeOf: 'Place {n}', crowdLeft: 'Passants {n}', foesLeft: 'Rivaux {n}', tipReady: 'Préparez-vous', tipMend: 'Maintenez {E} pour réparer', tipTow: 'Coincée ? {T} appelle la dépanneuse', stands: 'Encore {clock} secondes. Tour {lap} sur {of}, place {place}. {foes} rivaux, {crowd} passants. La voiture est à {hp} pour cent.',
     youWon: 'VOUS GAGNEZ', won: 'CHAMPIONNAT GAGNÉ', timeUp: 'TEMPS ÉCOULÉ', writtenOff: 'BON POUR LA CASSE', o_laps: 'Vous finissez à la place {n}.', o_rivals: 'Plus aucun rival ne peut rouler.', o_streets: 'Il n’y a plus personne dans les rues.', o_time: 'Le temps est écoulé.', o_writeoff: 'Vous n’aviez pas de quoi payer une autre remise à neuf.', tally: '{killed} passants renversés sur {crowd}, {wrecks} voitures détruites.', prize: 'Prix {n}. Vous avez maintenant {all} crédits.', kept: 'Vous avez maintenant {all} crédits.', opened: 'Ensuite : {name}.', champion: 'Les assureurs ne répondent plus au téléphone.',
     v_market: 'Jour de marché', v_docks: 'Course des docks', v_bridges: 'Les Deux Ponts', v_crescent: 'La Mêlée du croissant', v_hospital: 'Direction l’hôpital', v_eight: 'Le Huit croisé', v_parade: 'Défilé de carnaval', v_final: 'Le Dernier Sinistre', optBlood: 'Sang', blood0: 'Rouge', blood1: 'Vert', blood2: 'Aucun',
     p_repair: 'Réparée', p_time: '20 secondes de plus', p_cash: '500 crédits', p_turbo: 'Turbo', p_spikes: 'Pointes', p_slow: 'Monde au ralenti', p_magnet: 'Aimant à passants', p_heavy: 'Lourde comme un char', p_shock: 'Champ électrique', p_frozen: 'Foule gelée', p_big: 'Grandes personnes', p_bouncy: 'Voiture rebondissante', p_hops: 'Hoquet', p_ice: 'Pneus de glace', p_quick: 'Pieds légers',
+    firm: 'Everlast Mutual', kFile: 'Ouvrir le classeur des sinistres, à l’accueil', fileKey: 'Classeur des sinistres {L}', fileOpen: 'Classeur des sinistres {L} : à vous de décider', formNo: 'Formulaire {n} sur {of}', putAway: 'Ranger {Space}', decideLater: 'Décider plus tard {Esc}', signMoney: 'Prendre l’argent', signStamp: 'Tamponner Everlast',
+    h_b0: 'Lettre de licenciement', k_b0: 'LICENCIÉE', s_b0: 'À|Dot Crupper, experte en sinistres depuis 40 ans\nMotif|Votre retraite commençait la semaine prochaine. Évitée de justesse.\nRendus|Une tasse, un gilet\nManquant|Un tampon encreur\nVotre note|Plus d’emploi ni de retraite, mais une voiture. Le Jour de marché rapporte un prix. Nan Slaughter court : à vos débuts, vous aviez refusé son dossier. Un piano était tombé sur sa voiture. « Stationnement sous musique. »',
+    h_a0: 'Reçu du prix', k_a0: 'PAYÉ', s_a0: 'Versé à|Dot Crupper\nVersé par|Une société qui tient à sa discrétion\nNan dit|« Quarante ans que j’attends de vous rentrer dedans. Sans recours, disait la lettre. Article 40. » Puis elle retourne le reçu. C’est le papier d’Everlast. Vous le connaissez : vous l’aviez choisi, c’était le moins cher.',
+    h_b1: 'Dossier : un camion mouillé', k_b1: 'BON POUR LA CASSE', s_b1: 'Assuré|Duke Diesel, camion\nFaits|Il s’est garé sur le quai. La marée est montée.\nDécision|Refusé. La mer était là avant lui.\nRecours|Aucun. Article 40.\nVotre note|Depuis, il vous envoie ses vœux chaque année. La carte arrive trempée.',
+    h_a1: 'Contenu de la boîte à gants', k_a1: 'RAPPEL', s_a1: 'Trouvé|Un ticket de pari, sec\nPari|Le camion va couler\nParieur|Everlast Mutual, la veille de la marée\nDuke dit|« Ils m’assurent, puis ils parient contre moi. »\nPremier rappel|Sauf erreur de notre part, vous détenez encore un tampon. Merci de le rendre.',
+    h_b2: 'Dossier : un pare-brise', k_b2: 'BON POUR LA CASSE', s_b2: 'Assurée|Polly Carbonate, voiture de course\nFaits|Un oiseau, un pare-brise, 200 km/h\nDécision|Refusé. L’oiseau venait de droite.\nRecours|Aucun. Article 40.\nVotre note|Elle a fait plastifier la lettre. Elle lui sert de pare-brise.',
+    h_a2: 'Changement d’adresse', k_a2: 'VU', s_a2: 'Bureau des courses|Immeuble Everlast, troisième étage\nPolly dit|« J’y suis allée râler contre la course. Même guichet que pour mon pare-brise. On m’a redemandé les mêmes photocopies, en trois exemplaires. »\nVotre note|Les courses, c’est donc Everlast. Les trois exemplaires, c’était votre idée.',
+    h_b3: 'Dossier : un corbillard', k_b3: 'BON POUR LA CASSE', s_b3: 'Assuré|Gerald Grimm, corbillard\nFaits|Percuté à l’arrière en route pour un enterrement\nDécision|Refusé. Le passager n’a rien signalé.\nRecours|Aucun. Article 40.\nVotre note|Il vous présente ses condoléances pour votre carrière, avec des chrysanthèmes. Et la facture des chrysanthèmes.',
+    h_a3: 'Conditions particulières', k_a3: 'EN VIGUEUR', s_a3: 'Assuré|Toute la ville : lampadaires, étals et poubelles\nAssureur|Everlast Mutual\nVerse à|Qui remporte le championnat, et à personne d’autre\nDéjà remporté|Jamais\nDeuxième rappel|Le tampon, s’il vous plaît. Nous payons le timbre.',
+    h_b4: 'Dossier : un taxi', k_b4: 'BON POUR LA CASSE', s_b4: 'Assuré|Captain Kerb, taxi\nFaits|Percuté par une ambulance devant l’hôpital\nDécision|Refusé. Il était déjà arrivé.\nRecours|Aucun. Article 40.\nVotre note|Il n’a jamais arrêté le compteur. À ce jour, vous lui devez 1 204 310 crédits.',
+    h_a4: 'Reçu de taxi', k_a4: 'DUPLICATA', s_a4: 'Passagers|Le conseil d’Everlast, presque tous les vendredis\nEntendu|« On assure la ville, on parie sur la casse, on garde les primes. Que peut-il arriver ? »\nPuis|« Que quelqu’un gagne. » Rires. Gros pourboire, passé en note de frais.',
+    h_b5: 'Dossier : un camion de glaces', k_b5: 'BON POUR LA CASSE', s_b5: 'Assuré|Mister Drippy, camion de glaces\nFaits|Congélateur en panne, à la plage, en août\nDécision|Refusé. Déclaré : glace. Constaté : potage.\nRecours|Aucun. Article 40.\nVotre note|Son carillon joue désormais une marche funèbre. Gerald Grimm réclame des droits d’auteur.',
+    h_a5: 'Comptes, page 40', k_a5: 'INTERNE', s_a5: 'Dossiers refusés|Mis de côté, avec intérêts, dans une seule cagnotte\nLa cagnotte va|Voir contrat : à qui remporte le championnat\nMister Drippy dit|« Donc on court tous après notre propre argent. »\nTroisième rappel|500 crédits pour le tampon. Il a une valeur sentimentale.\nVotre note|Everlast ne couvre pas la valeur sentimentale. Page 3.',
+    h_b6: 'Offre exceptionnelle', k_b6: 'URGENT', s_b6: 'De|Le conseil d’Everlast Mutual\nOffre|Votre retraite complète, aujourd’hui même\nEn échange|Un tampon, et vous cessez de gagner\nVotre note|Personne n’échange une retraite contre un tampon. Pour la première fois, vous le regardez de près. Sur le manche, en tout petit : nº 1.',
+    h_a6: 'Évaluation', k_a6: 'CONFIDENTIEL', s_a6: 'Dû en cas de titre|La ville, la cagnotte et quarante ans d’intérêts\nCaisses d’Everlast|Moins que ça\nConclusion|Encore une victoire, et la maison coule\nNan dit|« La finale se fera sans moi. » Elle a emprunté les statuts de la maison. Elle en est à l’article 40, et elle rit.',
+    h_b7: 'Dossier : le dernier', k_b7: 'EN COURS', s_b7: 'Assurée|Dot Crupper, coupé\nFaits|Sur le point de se produire\nCause|Everlast Mutual\nRivaux|Cinq anciens dossiers. Ils tiennent toujours à vous battre. C’est de bonne guerre.\nAbsente|Nan Slaughter, garée devant Everlast avec les statuts, moteur en marche\nDernier rappel|LE TAMPON.',
+    h_a7: 'Offre de règlement', k_a7: 'SIGNEZ ICI', s_a7: 'Gagnante|Dot Crupper, championne\nEverlast|Ne peut pas payer. Propose une belle somme, pour vous seule, contre une signature et le tampon.\nNan lit l’article 40|« Ce que le tampon nº 1 déclare bon pour la casse l’est, sans recours. » Nulle part il n’est dit que ce doit être une voiture.',
+    h_money: 'Dossier réglé', k_money: 'BON POUR LA CASSE', s_money: 'Versé|Une belle somme, toute à vous. Comptez 40 jours ouvrés.\nRendu|Un tampon encreur\nDivers|Everlast s’appelle désormais Everlast Confiance. Même guichet, mêmes photocopies.\nVotre voiture|Emboutie sur le chemin du retour. Vous déposez un dossier.\nDécision|Refusé. Sans recours. Article 40.',
+    h_stamp: 'Rapport d’expertise', k_stamp: 'BON POUR LA CASSE', s_stamp: 'Objet|Everlast Mutual, compagnie d’assurances, d’occasion\nDégâts|À l’avant, à l’arrière et au moral\nDécision|Bon pour la casse. Sans recours. Article 40.\nRemboursés|Piano, marée, oiseau, enterrement, taxi et glaces, avec intérêts\nVotre retraite|Servie en premier. En un seul exemplaire.\nVotre note|Nan vous a raccompagnée. Vous avez gardé le tampon.',
   },
   de: {
     title: 'Write-Off', goal: 'Fahr alle Runden, verschrotte jeden Gegner oder räum die Straßen leer. Eins davon genügt zum Sieg.', adult: 'Für Erwachsene: komische Gewalt und viel Blut. Andere Farben gibt es in den Optionen.',
@@ -260,6 +378,54 @@ const WORDS = {
     youWon: 'GEWONNEN', won: 'MEISTERSCHAFT GEWONNEN', timeUp: 'ZEIT ABGELAUFEN', writtenOff: 'TOTALSCHADEN', o_laps: 'Du bist auf Platz {n} im Ziel.', o_rivals: 'Kein Gegner kann mehr fahren.', o_streets: 'Niemand ist mehr auf der Straße.', o_time: 'Die Zeit ist um.', o_writeoff: 'Für einen neuen Aufbau fehlte dir das Geld.', tally: '{killed} von {crowd} Leuten überfahren, {wrecks} Autos verschrottet.', prize: 'Preis {n}. Du hast jetzt {all} Credits.', kept: 'Du hast jetzt {all} Credits.', opened: 'Als Nächstes: {name}.', champion: 'Die Versicherungen gehen nicht mehr ans Telefon.',
     v_market: 'Markttag', v_docks: 'Hafenhatz', v_bridges: 'Zwei Brücken', v_crescent: 'Gedränge am Crescent', v_hospital: 'Fahrt zum Krankenhaus', v_eight: 'Gekreuzte Acht', v_parade: 'Karnevalsumzug', v_final: 'Der letzte Schadensfall', optBlood: 'Blut', blood0: 'Rot', blood1: 'Grün', blood2: 'Keins',
     p_repair: 'Repariert', p_time: '20 Sekunden mehr', p_cash: '500 Credits', p_turbo: 'Turbo', p_spikes: 'Stacheln', p_slow: 'Langsame Welt', p_magnet: 'Menschenmagnet', p_heavy: 'Schwer wie ein Panzer', p_shock: 'Stromfeld', p_frozen: 'Eingefrorene Leute', p_big: 'Große Leute', p_bouncy: 'Gummiauto', p_hops: 'Schluckauf', p_ice: 'Reifen aus Eis', p_quick: 'Flinke Füße',
+    firm: 'Everlast Mutual', kFile: 'Die Schadensakte öffnen, am Anfang', fileKey: 'Schadensakte {L}', fileOpen: 'Schadensakte {L}: Entscheidung offen', formNo: 'Formular {n} von {of}', putAway: 'Weglegen {Space}', decideLater: 'Später entscheiden {Esc}', signMoney: 'Das Geld nehmen', signStamp: 'Everlast abstempeln',
+    h_b0: 'Kündigung', k_b0: 'ENTLASSEN', s_b0: 'An|Dot Crupper, Schadensgutachterin seit 40 Jahren\nGrund|Ihre Rente hätte nächste Woche begonnen. Das konnten wir noch abwenden.\nAbgegeben|Eine Tasse, eine Strickjacke\nFehlt|Ein Stempel\nDeine Notiz|Kein Job, keine Rente, ein Auto. Am Markttag gibt es Preisgeld. Nan Slaughter fährt auch mit. In deinem ersten Jahr hast du ihren Antrag abgelehnt: Ein Klavier war auf ihr Auto gefallen. „Parken unter Musik.“',
+    h_a0: 'Quittung über Preisgeld', k_a0: 'BEZAHLT', s_a0: 'Empfängerin|Dot Crupper\nBezahlt von|Einer Firma, die lieber nicht genannt wird\nNan sagt|„Vierzig Jahre warte ich darauf, dich zu rammen. Kein Widerspruch, stand im Brief. Paragraf 40.“ Dann dreht sie die Quittung um. Das Papier ist von Everlast. Du kennst es gut: Du hast es ausgesucht, weil es das billigste war.',
+    h_b1: 'Schaden: ein nasser Laster', k_b1: 'TOTALSCHADEN', s_b1: 'Kunde|Duke Diesel, Lastwagen\nHergang|Am Kai geparkt. Die Flut kam.\nBescheid|Abgelehnt. Das Meer war zuerst da.\nWiderspruch|Zwecklos. Paragraf 40.\nDeine Notiz|Seitdem schickt er dir jedes Jahr eine Weihnachtskarte. Sie ist jedes Mal feucht.',
+    h_a1: 'Inhalt des Handschuhfachs', k_a1: 'MAHNUNG', s_a1: 'Gefunden|Ein Wettschein, trocken\nWette|Der Laster geht unter\nEingereicht von|Everlast Mutual, am Tag vor der Flut\nDuke sagt|„Erst versichern sie mich, dann wetten sie gegen mich.“\nErste Mahnung|Laut unseren Akten haben Sie noch einen Stempel. Wir bitten um Rückgabe.',
+    h_b2: 'Schaden: eine Frontscheibe', k_b2: 'TOTALSCHADEN', s_b2: 'Kundin|Polly Carbonate, Rennwagen\nHergang|Ein Vogel, eine Scheibe, 200 km/h\nBescheid|Abgelehnt. Der Vogel kam von rechts.\nWiderspruch|Zwecklos. Paragraf 40.\nDeine Notiz|Sie hat den Brief laminiert. Er ist jetzt die Scheibe.',
+    h_a2: 'Adressänderung', k_a2: 'GEPRÜFT', s_a2: 'Rennbüro|Everlast-Haus, dritter Stock\nPolly sagt|„Ich wollte mich über das Rennen beschweren. Derselbe Schalter wie bei der Scheibe. Und wieder eine Nummer ziehen.“\nDeine Notiz|Also veranstaltet Everlast die Rennen. Den Nummernautomaten hast du damals bestellt.',
+    h_b3: 'Schaden: ein Leichenwagen', k_b3: 'TOTALSCHADEN', s_b3: 'Kunde|Gerald Grimm, Leichenwagen\nHergang|Auffahrunfall auf dem Weg zur Beerdigung\nBescheid|Abgelehnt. Der Fahrgast hat sich nicht beschwert.\nWiderspruch|Zwecklos. Paragraf 40.\nDeine Notiz|Er kondoliert dir zum Ende deiner Laufbahn. Mit Kranz. Die Rechnung für den Kranz liegt bei.',
+    h_a3: 'Versicherungsschein', k_a3: 'GÜLTIG', s_a3: 'Versichert|Die ganze Stadt: Laternen, Stände, Mülleimer\nVersicherer|Everlast Mutual\nZahlt nur an|Wer die Meisterschaft gewinnt\nBisher ausgezahlt|Nichts. Es hat nie jemand gewonnen.\nZweite Mahnung|Der Stempel, bitte. Das Porto übernehmen wir.',
+    h_b4: 'Schaden: ein Taxi', k_b4: 'TOTALSCHADEN', s_b4: 'Kunde|Captain Kerb, Taxi\nHergang|Vor dem Krankenhaus von einem Krankenwagen gerammt\nBescheid|Abgelehnt. Er war ja schon da.\nWiderspruch|Zwecklos. Paragraf 40.\nDeine Notiz|Er hat das Taxameter nie ausgemacht. Stand heute schuldest du ihm 1.204.310 Credits.',
+    h_a4: 'Taxiquittung', k_a4: 'KOPIE', s_a4: 'Fahrgäste|Der Vorstand von Everlast, fast jeden Freitag\nMitgehört|„Wir versichern die Stadt, wetten auf den Schaden und behalten die Beiträge. Was soll da schiefgehen?“\nDanach|„Dass einer gewinnt.“ Gelächter. Viel Trinkgeld, als Spesen verbucht.',
+    h_b5: 'Schaden: ein Eiswagen', k_b5: 'TOTALSCHADEN', s_b5: 'Kunde|Mister Drippy, Eiswagen\nHergang|Kühlung ausgefallen, am Strand, im August\nBescheid|Abgelehnt. Gemeldet als Eis, vorgefunden als Suppe.\nWiderspruch|Zwecklos. Paragraf 40.\nDeine Notiz|Sein Wagen spielt jetzt einen Trauermarsch. Gerald Grimm verlangt Gebühren.',
+    h_a5: 'Bilanz, Seite 40', k_a5: 'INTERN', s_a5: 'Abgelehnte Fälle|Mit Zinsen zurückgelegt, alles in einem Topf\nDer Topf geht an|Siehe Versicherungsschein: wer die Meisterschaft gewinnt\nMister Drippy sagt|„Wir fahren also alle um unser eigenes Geld.“\nDritte Mahnung|500 Credits für den Stempel. Er hat ideellen Wert.\nDeine Notiz|Ideelle Werte ersetzt Everlast nicht. Seite 3.',
+    h_b6: 'Sonderangebot', k_b6: 'EILT', s_b6: 'Von|Dem Vorstand von Everlast Mutual\nAngebot|Ihre volle Rente, noch heute\nDafür|Ein Stempel, und Sie hören auf zu gewinnen\nDeine Notiz|Niemand tauscht eine Rente gegen einen Stempel. Zum ersten Mal siehst du ihn dir genau an. Am Griff steht, ganz klein: Nr. 1.',
+    h_a6: 'Wertgutachten', k_a6: 'VERTRAULICH', s_a6: 'Fällig beim Titel|Die Stadt, der Topf und vierzig Jahre Zinsen\nKasse von Everlast|Weniger\nErgebnis|Noch ein Sieg, und die Firma ist pleite\nNan sagt|„Im Finale fahre ich nicht mit.“ Sie hat sich die Firmensatzung geliehen. Sie ist bei Paragraf 40 und lacht.',
+    h_b7: 'Schaden: der letzte', k_b7: 'OFFEN', s_b7: 'Kundin|Dot Crupper, Coupé\nHergang|Steht unmittelbar bevor\nUrsache|Everlast Mutual\nGegner|Fünf alte Fälle. Schlagen wollen sie dich trotzdem. Verständlich.\nAbwesend|Nan Slaughter. Sie parkt vor dem Everlast-Haus, mit Satzung und laufendem Motor.\nLetzte Mahnung|DER STEMPEL.',
+    h_a7: 'Vergleichsangebot', k_a7: 'HIER UNTERSCHREIBEN', s_a7: 'Siegerin|Dot Crupper, Meisterin\nEverlast|Kann nicht zahlen. Bietet dir eine schöne Summe, nur für dich, gegen Unterschrift und Stempel.\nNan liest Paragraf 40|„Was Stempel Nr. 1 zum Totalschaden erklärt, ist einer. Kein Widerspruch.“ Dass es ein Auto sein muss, steht da nirgends.',
+    h_money: 'Vergleich geschlossen', k_money: 'TOTALSCHADEN', s_money: 'Bezahlt|Eine schöne Summe, ganz für dich. Bearbeitungszeit: 40 Werktage.\nAbgegeben|Ein Stempel\nSonstiges|Everlast heißt jetzt Everlast Fair. Derselbe Schalter. Bitte Nummer ziehen.\nDein Auto|Auf dem Heimweg gerammt. Du stellst einen Antrag.\nBescheid|Abgelehnt. Kein Widerspruch. Paragraf 40.',
+    h_stamp: 'Gutachten', k_stamp: 'TOTALSCHADEN', s_stamp: 'Gegenstand|Everlast Mutual, Versicherung, gebraucht\nSchäden|Vorne, hinten und moralisch\nBescheid|Totalschaden. Kein Widerspruch. Paragraf 40.\nAusgezahlt|Klavier, Flut, Vogel, Beerdigung, Taxi und Eis, mit Zinsen\nDeine Rente|Als Erste dran. Ganz ohne Nummer.\nDeine Notiz|Nan hat dich nach Hause gefahren. Den Stempel hast du behalten.',
+  },
+  zh: {
+    title: 'Write-Off', goal: '跑完全部圈数，撞毁所有对手，或者清空街道。做到任何一项就算赢。', adult: '仅限成人：搞笑暴力，血很多。选项里可以换颜色。',
+    keysTitle: '{← →} 选择比赛 · {?} 全部操作', earlier: '‹ 上一个', later: '下一个 ›', about: '{laps} 圈，街上有 {people} 人，奖金 {prize}', purse: '你有 {n} 信用点', full: '已满', tooDear: '信用点不足', toGarage: '车库 {B}', nextRace: '按 {Space} 开始下一场比赛',
+    kDrive: '加速、刹车、倒车和转向', kHand: '手刹，用来漂移', kMend: '花信用点修车', kTow: '叫拖车拖回街上', kView: '切换视角', g0: '简单', g1: '普通', g2: '困难', b_engine: '引擎', b_armour: '装甲', b_ram: '防撞杠',
+    go: '出发！', chain: '{n} 连撞', old: '退休人士！', w_air: '腾空', w_back: '倒车', w_side: '侧滑', wrecked: '{who} 报废了！', outNow: '{who} 退出比赛', lapNow: '第 {n} 圈，共 {of} 圈', rebuilt: '整车重修，花费 {n} 信用点', towed: '拖车费 {n} 信用点', failing: '车快不行了', seconds: '还剩 {n} 秒',
+    lapOf: '圈数 {n}/{of}', placeOf: '第 {n} 名', crowdLeft: '行人 {n}', foesLeft: '对手 {n}', tipReady: '准备', tipMend: '按住 {E} 修车', tipTow: '卡住了？按 {T} 叫拖车', stands: '还剩 {clock} 秒。第 {lap} 圈，共 {of} 圈，第 {place} 名。对手 {foes} 个，行人 {crowd} 个。车况 {hp}%。',
+    youWon: '胜利', won: '总冠军', timeUp: '时间到', writtenOff: '报废', o_laps: '你以第 {n} 名完赛。', o_rivals: '对手的车全都开不动了。', o_streets: '街上一个人都没有了。', o_time: '时间用完了。', o_writeoff: '你付不起再次重修的钱。', tally: '撞倒 {killed} 人（共 {crowd} 人），撞毁 {wrecks} 辆车。', prize: '奖金 {n}。你现在有 {all} 信用点。', kept: '你现在有 {all} 信用点。', opened: '下一场：{name}。', champion: '保险公司已经不接电话了。',
+    v_market: '集市日', v_docks: '码头狂飙', v_bridges: '双桥', v_crescent: '新月街大乱斗', v_hospital: '医院专线', v_eight: '交叉八字', v_parade: '狂欢节游行', v_final: '最后一单理赔', optBlood: '血的颜色', blood0: '红色', blood1: '绿色', blood2: '无',
+    p_repair: '修好了', p_time: '加时 20 秒', p_cash: '500 信用点', p_turbo: '涡轮增压', p_spikes: '尖刺', p_slow: '慢动作世界', p_magnet: '人群磁铁', p_heavy: '重如坦克', p_shock: '电击场', p_frozen: '人群定身', p_big: '巨型行人', p_bouncy: '弹弹车', p_hops: '打嗝', p_ice: '冰做的轮胎', p_quick: '行人飞毛腿',
+    firm: '长久互助保险公司', kFile: '打开理赔档案（标题画面）', fileKey: '理赔档案 {L}', fileOpen: '理赔档案 {L}：等你决定', formNo: '第 {n} 张，共 {of} 张', putAway: '收起 {Space}', decideLater: '以后再说 {Esc}', signMoney: '拿钱走人', signStamp: '给公司盖章',
+    h_b0: '解雇通知', k_b0: '已解雇', s_b0: '收件人|Dot Crupper，理赔定损员，工龄 40 年\n事由|您的养老金下周开始发放。本公司已及时避免。\n已交还|马克杯一个，开衫一件\n未交还|橡皮图章一枚\n你的批注|没工作，没养老金，还有辆车。集市日有奖金。Nan Slaughter 也参赛。入行第一年，你拒了她的理赔：一架钢琴掉在她车上。“违规停在音乐底下。”',
+    h_a0: '奖金收据', k_a0: '已付', s_a0: '收款人|Dot Crupper\n付款人|某家不愿透露名称的公司\nNan 说|“等了四十年，就想撞你一回。你信上写着：不得申诉，第 40 条。”说完她把收据翻过来。纸是长久保险的。你当然认得：当年就是你选的，因为最便宜。',
+    h_b1: '理赔：泡水货车一辆', k_b1: '报废', s_b1: '申请人|Duke Diesel，货车\n经过|车停在码头，潮水涨了上来。\n结论|拒赔。是海先到的。\n申诉|不予受理。第 40 条。\n你的批注|此后他年年给你寄贺卡，每一张都是湿的。',
+    h_a1: '手套箱物品清单', k_a1: '催还', s_a1: '内有|投注单一张，干的\n所押|该货车会沉\n下注人|长久保险，涨潮前一天\nDuke 说|“他们先保我的车，再赌它完蛋。”\n第一次提醒|经查，您尚有橡皮图章一枚未还，请交回。',
+    h_b2: '理赔：挡风玻璃一块', k_b2: '报废', s_b2: '申请人|Polly Carbonate，赛车\n经过|一只鸟，一块玻璃，时速 200 公里\n结论|拒赔。那只鸟也是本公司的客户。\n申诉|不予受理。第 40 条。\n你的批注|她把拒赔信过了塑，现在当挡风玻璃用。',
+    h_a2: '地址变更', k_a2: '属实', s_a2: '赛事办公室|长久大厦三楼\nPolly 说|“我去投诉比赛，结果还是当年投诉玻璃的那个窗口，还是那句话：这事不归我们管。”\n你的批注|原来比赛是长久保险办的。那句话，还是你教他们说的。',
+    h_b3: '理赔：灵车一辆', k_b3: '报废', s_b3: '申请人|Gerald Grimm，灵车\n经过|送葬途中被追尾\n结论|拒赔。车上乘客未提出异议。\n申诉|不予受理。第 40 条。\n你的批注|他送来花圈，悼念你的职业生涯。花圈的账单也一并送到。',
+    h_a3: '保单明细', k_a3: '有效', s_a3: '承保范围|全城的路灯、摊位和垃圾桶\n承保人|长久保险\n只赔给|赛事总冠军，别人一概不赔\n历届总冠军|无\n第二次提醒|请寄回图章，邮费由本公司承担。',
+    h_b4: '理赔：出租车一辆', k_b4: '报废', s_b4: '申请人|Captain Kerb，出租车\n经过|在医院门口被救护车撞了\n结论|拒赔。反正人已经到医院了。\n申诉|不予受理。第 40 条。\n你的批注|他的计价器一直没停。截至今天，你欠他 1,204,310 信用点。',
+    h_a4: '出租车收据', k_a4: '副本', s_a4: '乘客|长久保险董事会，几乎每周五\n车上听到|“给全城上保险，再押它被撞烂，保费照收。能出什么岔子？”\n接着|“万一有人拿了总冠军呢？”众人大笑。小费给得很多，已报销。',
+    h_b5: '理赔：冰淇淋车一辆', k_b5: '报废', s_b5: '申请人|Mister Drippy，冰淇淋车\n经过|八月，海滩，冰柜坏了\n结论|拒赔。申报为冰淇淋，查验为汤。\n申诉|不予受理。第 40 条。\n你的批注|如今他的车一路放哀乐。Gerald Grimm 来收过版权费。',
+    h_a5: '账目，第 40 页', k_a5: '内部', s_a5: '拒赔款项|连本带利，全在一个奖池里\n奖池归|见保单：赛事总冠军\nMister Drippy 说|“合着我们拼命抢的，本来就是自己的钱？”\n第三次提醒|愿出 500 信用点购回图章。此物颇有纪念意义。\n你的批注|纪念意义不在承保范围内。见第 3 页。',
+    h_b6: '特别提议', k_b6: '加急', s_b6: '发件人|长久保险董事会\n条件|养老金全额，今天就到账\n换取|橡皮图章一枚，外加您别再赢了\n你的批注|没人会拿养老金换一枚图章。你头一回仔细看它。手柄上有行小字：1 号。',
+    h_a6: '估值报告', k_a6: '机密', s_a6: '总冠军应得|全城、奖池，外加四十年利息\n公司的家底|不够赔\n结论|你再赢一场，公司就垮了\nNan 说|“决赛我不跑了。”她借走了公司章程，正读到第 40 条，边读边笑。',
+    h_b7: '理赔：最后一单', k_b7: '待审', s_b7: '申请人|Dot Crupper，双门跑车\n经过|即将发生\n起因|长久保险\n对手|五位老客户。他们还是想赢你，也算公道。\n缺席|Nan Slaughter，带着章程停在长久大厦门口，没熄火\n最后提醒|图章！',
+    h_a7: '和解协议', k_a7: '在此签字', s_a7: '获胜者|总冠军 Dot Crupper\n公司称|赔不起。愿私下付一大笔钱，只给你一个人。条件是签字，交章。\nNan 念第 40 条|“凡盖有 1 号章者，即为报废，不得申诉。”从头到尾，没说非得是车。',
+    h_money: '和解完毕', k_money: '报废', s_money: '已付|巨款一笔，全归你。请耐心等候 40 个工作日。\n已交还|橡皮图章一枚\n其他事项|公司更名为“更长久保险”。窗口没换，这事还是不归他们管。\n你的车|回家路上被撞。你提交了理赔。\n结论|拒赔。不得申诉。第 40 条。',
+    h_stamp: '定损报告', k_stamp: '报废', s_stamp: '标的|长久保险，保险公司一家，二手\n损伤|正面、背面，还有良心\n结论|报废。不得申诉。第 40 条。\n已赔付|钢琴、潮水、鸟、灵车、车费和冰淇淋，连本带利\n你的养老金|排在第一位。这事归你管。\n你的批注|Nan 送你回了家。图章你留着了。',
   },
 };
 // The words every one of these games shares, by language. A game's own words.js wins where both have one.
@@ -293,6 +459,12 @@ const SHARED_WORDS = {
     controls: 'STEUERUNG', arrows: 'Pfeile / WASD', mouse: 'Maus', space: 'Leertaste / Enter', kPause: 'Pause, weiter, zurück zur Spieleliste', kMute: 'Ton an oder aus', kOptions: 'Optionen, in der Pause oder am Anfang', kInfo: 'Den Spielstand vorlesen', close: 'Zum Schließen eine Taste drücken',
     options: 'OPTIONEN', optionsKey: 'Optionen {O}', optLanguage: 'Sprache', optMotion: 'Bewegung', motionAuto: 'Wie im System', motionLess: 'Weniger', motionFull: 'Voll', optGlow: 'Leuchten', optSound: 'Ton', on: 'An', off: 'Aus', optLog: 'Protokoll', showLog: 'Zeigen', saveLog: 'Als Datei speichern', logSays: 'Was zuletzt geschah. Es bleibt auf diesem Computer, solange du es nicht teilst.', back: 'Zurück mit {Esc}',
     broken: 'Etwas ist schiefgegangen. Dein Spiel ist gespeichert: Mehr steht im Protokoll in den Optionen.', lostGraphics: 'Die Grafik hat kurz ausgesetzt', no3d: 'KEIN 3D', no3dSays: 'Dieses Spiel braucht WebGL, und der Browser konnte es auf diesem Computer nicht starten.',
+  },
+  zh: {
+    language: '简体中文', auto: '自动', begin: '按 {Space} 开始', paused: '已暂停', resumeKey: '按 {Esc} 继续', leave: '按 {Q} 返回 Game Vibes', again: '按 {Space} 再玩一次', newBest: '新纪录！', best: '最佳',
+    controls: '操作', arrows: '方向键 / WASD', mouse: '鼠标', space: '空格 / Enter', kPause: '暂停、继续、返回游戏列表', kMute: '开关声音', kOptions: '选项（暂停时或标题画面）', kInfo: '朗读当前局势', close: '按任意键关闭',
+    options: '选项', optionsKey: '选项 {O}', optLanguage: '语言', optMotion: '动态效果', motionAuto: '跟随系统', motionLess: '减少', motionFull: '完整', optGlow: '光晕', optSound: '声音', on: '开', off: '关', optLog: '日志', showLog: '显示', saveLog: '保存为文件', logSays: '最近发生的事情。除非你主动分享，否则只留在这台电脑上。', back: '按 {Esc} 返回',
+    broken: '出错了。你的游戏已保存，详情请看选项中的日志。', lostGraphics: '画面中断了一下', no3d: '无法显示 3D', no3dSays: '本游戏需要 WebGL，但浏览器无法在这台电脑上启动它。',
   },
 };
 for (const [lang, words] of Object.entries(SHARED_WORDS)) WORDS[lang] = { ...words, ...WORDS[lang] };
@@ -338,6 +510,11 @@ const saved = {
   remove(key) { try { localStorage.removeItem(`omarchy-game:${NAME}:${key}`); } catch {} },
 };
 
+// A browser may go on reporting the language it was first opened in; Intl follows the desktop's.
+const LANG = pickLanguage(WORDS, [saved.get('lang', null), Intl.DateTimeFormat().resolvedOptions().locale, ...navigator.languages].filter(Boolean)), say = speaker(WORDS, LANG);
+const tagOf = lang => lang === 'zh' ? 'zh-CN' : lang;      // for the page: it picks the shapes of the letters, and the reader's voice
+document.documentElement.lang = tagOf(LANG);
+
 // Seeded randomness, so #seed=1 plays the same round on every run.
 const FIXED_SEED = launchParam('seed') !== null;
 let _seed = Number(launchParam('seed') ?? Date.now()) >>> 0;
@@ -355,7 +532,7 @@ try {
 } catch (error) {
   for (const screen of document.querySelectorAll('.screen, #hud')) screen.remove();
   document.body.insertAdjacentHTML('beforeend', '<div class="screen show"><div><h1></h1><p></p><p class="dim"></p></div></div>');
-  const text = speaker(WORDS, pickLanguage(WORDS, navigator.languages)), box = document.querySelector('.screen > div').children; box[0].textContent = text('no3d'); box[1].textContent = text('no3dSays');
+  const box = document.querySelector('.screen > div').children; box[0].textContent = say('no3d'); box[1].textContent = say('no3dSays');
   document.querySelector('.screen .dim').textContent = error.message;
   addEventListener('keydown', event => {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -439,12 +616,17 @@ addEventListener('click', () => _unlockSound());
 addEventListener('keyup', event => _held.delete(event.code));
 addEventListener('blur', () => _held.clear());
 
-// A gamepad presses the keys PAD gives for its buttons, and the arrows for its stick.
-let _padHeld = new Set();
+// A gamepad presses the keys PAD gives for its buttons, and the arrows for its stick. On the screens around the
+// game it goes from button to button instead: see _menu in aid.js. What is held as one gives way to the other
+// counts as held, not as pressed: the A that starts a round is not its first move.
+let _padHeld = new Set(), _padMenu = true;
 function _readPad() {
   let pads = []; try { pads = [...navigator.getGamepads()]; } catch {}
-  const now = padKeys(pads, { 0: 'Space', 9: 'Escape', 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight', ...PAD });
-  for (const key of now) { if (!_padHeld.has(key)) { _pressed.add(key); _stepPressed.add(key); } _held.set(`pad ${key}`, key); }
+  const menu = state !== 'playing', fixed = { 9: 'Escape', 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight' };
+  const now = padKeys(pads, menu ? { ...PAD, ...fixed, 0: 'press', 1: 'back' } : { 0: 'Space', ...fixed, ...PAD }), fresh = menu === _padMenu ? [...now].filter(key => !_padHeld.has(key)) : [];
+  _padMenu = menu;
+  if (menu) fresh.forEach(_menu); else for (const key of fresh) { _pressed.add(key); _stepPressed.add(key); }
+  for (const key of now) _held.set(`pad ${key}`, key);
   for (const key of _padHeld) if (!now.has(key)) _held.delete(`pad ${key}`);
   _padHeld = now;
 }
@@ -512,9 +694,10 @@ let _helpFrom = 'title';
 // ---- For everyone: languages, options, screen readers, and when something breaks -----------------
 const comfort = { motion: 'auto', glow: true, ...saved.get('comfort', {}) }, _still = matchMedia('(prefers-reduced-motion: reduce)');
 const calm = () => comfort.motion === 'auto' ? _still.matches : comfort.motion === 'less';
-// A browser may go on reporting the language it was first opened in; Intl follows the desktop's.
-const LANG = pickLanguage(WORDS, [saved.get('lang', null), Intl.DateTimeFormat().resolvedOptions().locale, ...navigator.languages].filter(Boolean)), say = speaker(WORDS, LANG);
-document.documentElement.lang = LANG;
+
+// The fonts. FACE is for text drawn on a canvas too. HAN is named only for Chinese, so nothing else looks different:
+// without it a computer may choose Japanese shapes, or an old bitmap font. In a font list of its own, a game adds it before the last.
+const HAN = '"Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Microsoft YaHei"', _face = han => `ui-monospace, "JetBrainsMono Nerd Font", ${han ? `${HAN}, ` : ''}monospace, sans-serif`, FACE = _face(LANG === 'zh');
 
 // Texts name keys as {Space}, and those show as keys. Other gaps are filled in as usual.
 const _KEY = /\{(Space|Esc|← →|\?|[A-Z])\}/;
@@ -528,14 +711,18 @@ const put_ = (id, text) => { if ($(id).textContent !== text) $(id).textContent =
   root.setProperty('--text', text); root.setProperty('--bright', readable(accent, ground, 4.5)); root.setProperty('--soft', readable(blend(foreground, ground, 0.35), ground, 4.5)); root.setProperty('--edge', readable(blend(foreground, ground, 0.6), ground, 3));
   for (const name of ['red', 'orange', 'yellow', 'green']) root.setProperty(`--${name}-text`, readable(PALETTE[name], ground, 4.5));
   const style = document.createElement('style'); style.textContent = `
-    body { color: var(--text); font-family: ui-monospace, "JetBrainsMono Nerd Font", monospace, sans-serif; } .key, .screen h1, button b { color: var(--bright); } .dim { color: var(--soft); }
+    body { color: var(--text); font-family: ${FACE}; } .key, .screen h1, button b { color: var(--bright); } .dim { color: var(--soft); }
     button { color: var(--text); border-color: var(--edge); } .row, #hud, #panel { flex-wrap: wrap; } .screen { overflow: auto; } .screen > div { margin: auto; max-width: min(92vw, 1000px); box-sizing: border-box; outline: none; }
-    :focus-visible { outline: 3px solid var(--bright); outline-offset: 2px; } button.plain { background: none; border: none; padding: 4px 10px; font-size: 18px; } .away { position: fixed; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    #options .row { align-items: center; justify-content: flex-start; margin: 10px 0; } #options .row > span { width: 7.5em; text-align: right; margin-inline-end: 8px; } #log { width: min(80vw, 860px); height: 34vh; font: 13px monospace; background: var(--background); color: var(--text); pointer-events: auto; }
+    :focus-visible, .by-pad .screen :is(button, select, input, textarea, a):focus { outline: 3px solid var(--bright); outline-offset: 2px; } button.plain { background: none; border: none; padding: 4px 10px; font-size: 18px; } .away { position: fixed; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    #options .row { align-items: center; justify-content: flex-start; margin: 10px 0; padding-left: calc(7.5em + 18px); } #options .row > span { width: 7.5em; margin-left: calc(-7.5em - 18px); text-align: right; margin-inline-end: 8px; } #log { width: min(80vw, 860px); height: 34vh; font: 13px monospace; background: var(--background); color: var(--text); pointer-events: auto; }
+    /* Chinese may break after any letter: short labels stay whole, and no line is left with one letter. */
+    button:lang(zh) { font-family: ${_face(true)}; } :is(h1, h2, button, td.key, .row > span, #hud > span):lang(zh) { word-break: keep-all; overflow-wrap: break-word; } :is(p, td):lang(zh) { text-wrap: pretty; }
     @media (max-height: 640px) { .screen > div { padding: 12px 24px; } .screen h1 { font-size: 34px; margin-bottom: 4px; } .screen p, button { font-size: 15px; } .row { margin: 5px 0 !important; } }
+    @media (max-height: 420px) { .screen > div { padding: 6px 16px; max-width: 97vw; } .screen h1 { font-size: 26px; margin: 0 !important; } .screen p, button, button.plain, #help table { font-size: 13px; } .screen p { margin: 2px 0 !important; } button { padding: 3px 10px; } button.plain { padding: 1px 8px; } .row { margin: 4px 0 !important; gap: 6px; } #options .row { gap: 6px 10px; font-size: 13px; } #help table { margin: 2px auto; border-spacing: 14px 1px; } }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }`; document.head.append(style);
   document.body.insertAdjacentHTML('beforeend', '<div id="live" class="away" aria-live="polite" aria-atomic="true"></div><div id="alert" class="away" aria-live="assertive" aria-atomic="true"></div><div id="mirror" class="away" role="group"></div><div id="options" class="screen"><div><h1 data-say="options"></h1><div id="settings"></div><p id="log-says" class="dim" data-say="logSays" hidden></p><textarea id="log" readonly hidden></textarea><p class="dim" data-say="back"></p></div></div>');
 }
+if (!document.querySelector('#over [data-say="optionsKey"]')) $('again').insertAdjacentHTML('afterend', '<p><button id="to-options-end" class="plain" data-say="optionsKey"></button></p>');
 const SCREENS = ['title', 'paused', 'over', 'help', 'options'];
 for (const id of SCREENS) { const box = $(id).firstElementChild, head = box.querySelector('h1'); head.id ||= `${id}-name`; box.tabIndex = -1; box.setAttribute('role', 'dialog'); box.setAttribute('aria-labelledby', head.id); }
 $('over').firstElementChild.setAttribute('aria-describedby', 'over-detail'); $('log').setAttribute('aria-label', say('optLog')); renderer.domElement.setAttribute('aria-hidden', 'true');
@@ -548,7 +735,7 @@ function _attend() {
 }
 
 // tell: read out when there is a pause. urge: read out at once, for the answer to a key.
-const _polite = caller(0.5), _urgent = caller(0.05), tell = text => _polite.say(text), urge = text => _urgent.say(text);
+const _polite = caller(0.5, LANG), _urgent = caller(0.05, LANG), tell = text => _polite.say(text), urge = text => _urgent.say(text);
 function _announce(dt) { for (const [voice, id] of [[_polite, 'live'], [_urgent, 'alert']]) { const text = voice.next(dt); if (text) $(id).textContent = text; } }
 
 // The board again as buttons, for screen readers: name says what it is, cells what is on each spot. Arrow keys
@@ -564,16 +751,16 @@ function mirror(name, cells, at, press) {
 function _aimed() { $('mirror').children[_spot]?.focus({ preventScroll: true }); }
 
 // Options, from the title, the pause screen and the end.
-let _optionsFrom = 'title';
+let _optionsFrom = 'title', _optionsBy = null;
 function _setting(name, choices, at, act) {
   const row = document.createElement('div'), label = document.createElement('span'); row.className = 'row'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', name); label.textContent = name; row.append(label);
   choices.forEach((text, n) => { const b = document.createElement('button'); b.textContent = text; b.onclick = () => { act(n); mark(n); }; row.append(b); });
-  const mark = on => [...row.querySelectorAll('button')].forEach((b, n) => { b.classList.toggle('on', n === on); if (on >= 0) b.setAttribute('aria-pressed', n === on); }); mark(at); $('settings').append(row);
+  const mark = on => [...row.querySelectorAll('button')].forEach((b, n) => { b.classList.toggle('on', n === on); if (on >= 0) b.setAttribute('aria-pressed', n === on); }); mark(at); $('settings').append(row); return row;
 }
 const _comfortable = (key, value) => { comfort[key] = value; saved.set('comfort', comfort); };
 function openOptions() {
-  _optionsFrom = state; $('settings').replaceChildren(); $('log').hidden = $('log-says').hidden = true; const langs = Object.keys(SHARED_WORDS);
-  _setting(say('optLanguage'), [say('auto'), ...langs.map(l => SHARED_WORDS[l].language)], langs.indexOf(saved.get('lang', null)) + 1, n => { if (n) saved.set('lang', langs[n - 1]); else saved.remove('lang'); location.reload(); });
+  _optionsFrom = state; _optionsBy = document.activeElement; $('settings').replaceChildren(); $('log').hidden = $('log-says').hidden = true; const langs = Object.keys(SHARED_WORDS);
+  const names = _setting(say('optLanguage'), [say('auto'), ...langs.map(l => SHARED_WORDS[l].language)], langs.indexOf(saved.get('lang', null)) + 1, n => { if (n) saved.set('lang', langs[n - 1]); else saved.remove('lang'); location.reload(); }); langs.forEach((l, i) => { names.querySelectorAll('button')[i + 1].lang = tagOf(l); });
   _setting(say('optMotion'), [say('motionAuto'), say('motionLess'), say('motionFull')], ['auto', 'less', 'full'].indexOf(comfort.motion), n => _comfortable('motion', ['auto', 'less', 'full'][n]));
   if (PALETTE.mode === 'dark') _setting(say('optGlow'), [say('on'), say('off')], comfort.glow ? 0 : 1, n => _comfortable('glow', n === 0));
   _setting(say('optSound'), [say('on'), say('off')], _muted ? 1 : 0, n => { _muted = n === 1; saved.set('muted', _muted); });
@@ -581,9 +768,24 @@ function openOptions() {
   _setting(say('optLog'), [say('showLog'), say('saveLog')], -1, n => { const text = _report(); if (!n) { $('log').hidden = $('log-says').hidden = false; $('log').value = text; $('log').focus(); return; } const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.download = `${NAME}-log.txt`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); });
   show('options');
 }
-function closeOptions() { show(_optionsFrom); }
+function closeOptions() { show(_optionsFrom); if (_optionsBy?.isConnected) _optionsBy.focus(); }
 $('options').addEventListener('keydown', event => { const by = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key]; if (!by || event.target.id === 'log') return; const all = [...$('settings').querySelectorAll('button')], i = all.indexOf(document.activeElement); all[(i + by + all.length) % all.length].focus(); });
-for (const [id, act] of [['begin', () => startRound()], ['resume', () => startRound()], ['again', () => startRound()], ['go-on', () => show('playing')], ['leave', () => history.back()], ['to-options', () => openOptions()], ['to-options-too', () => openOptions()]]) if ($(id)) $(id).onclick = act;
+for (const [id, act] of [['begin', () => startRound()], ['resume', () => startRound()], ['again', () => startRound()], ['go-on', () => show('playing')], ['leave', () => history.back()], ['to-options', () => openOptions()], ['to-options-too', () => openOptions()], ['to-options-end', () => openOptions()]]) if ($(id)) $(id).onclick = act;
+
+// The screens with a gamepad: the stick or the cross moves the focus, A presses, B goes back. With nothing chosen, A
+// does what Space does, or goes on from a pause. Start and the buttons in PAD do what they do for keys.
+function _menu(key) {
+  const items = [...document.querySelectorAll('.screen.show :is(button, select, input, textarea, a[href])')].filter(e => !e.disabled && e.getClientRects().length), at = items.indexOf(document.activeElement);
+  document.body.classList.add('by-pad');
+  if (key === 'back') { if (state === 'options') closeOptions(); else if (state === 'help') show(_helpFrom); else if (state === 'paused') show('playing'); else if (state === 'title' && history.length > 1) history.back(); return; }
+  if (key.startsWith('Arrow') && items.length) return items[toward(items.map(e => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }), at, key)].focus();
+  if (key === 'press' && at >= 0) return items[at].click();
+  if (key === 'press' && state === 'paused' && $('go-on')) return $('go-on').click();
+  _pressed.add(key === 'press' ? 'Space' : key);
+}
+for (const type of ['keydown', 'pointerdown']) addEventListener(type, () => document.body.classList.remove('by-pad'), true);
+// A screen taller than the window scrolls with the wheel too, wherever the pointer is.
+addEventListener('wheel', event => { const open = document.querySelector('.screen.show'); if (open && !open.contains(event.target)) open.scrollBy(0, event.deltaY); }, { passive: true });
 
 // When something breaks the player is told, once, and the game goes on if it can.
 const _before = saved.get('log', []), _faults = new Set();
@@ -1082,6 +1284,29 @@ function tick(r, input, dt) {
   for (const b of r.barrels) { b.back = Math.max(0, b.back - dt); if (!b.back && !me.y && gap(b, me) < 2.4) { b.back = 30; give(r, b.what, b); b.what = Object.keys(PERKS)[roll(Object.keys(PERKS).length)]; } }
   if (r.cars.every(c => c === me || c.wreck)) end(r, true, 'rivals'); else if (!r.people.length) end(r, true, 'streets'); else if (r.clock <= 0) { r.clock = 0; end(r, false, 'time'); }
 }
+// The story: which claim form comes when, which can be read again, and how it ends. No page and no drawing in here; the words are in words.js.
+// A form is known by its id: b0 comes before the first race, a0 after it is won, and so on; money and stamp are the two endings.
+// build.mjs puts this file into index.html without `import` lines and the word `export`.
+const LAST = 7, ENDINGS = ['money', 'stamp'], CHOICE = `a${LAST}`;
+const FORMS = [...Array.from({ length: LAST + 1 }, (_, n) => [`b${n}`, `a${n}`]).flat(), ...ENDINGS];
+
+// What is kept with a career. read: the forms seen so far. due: those of races won that are still to be seen. ending: the choice made, if any.
+const newFile = () => ({ read: [], due: [], ending: null });
+// A saved file with everything unknown left out, so that a career from before the story starts with an empty one.
+function fileOf(kept) {
+  const known = list => Array.isArray(list) ? FORMS.filter(id => list.includes(id)) : [], read = known(kept?.read);
+  return { read, due: known(kept?.due).filter(id => id[0] === 'a' && !read.includes(id)), ending: ENDINGS.includes(kept?.ending) ? kept.ending : null };
+}
+// Race n is won: its form is due, unless it was read long ago.
+function turnIn(file, n) { const id = `a${n}`; if (!file.read.includes(id) && !file.due.includes(id)) file.due.push(id); }
+function markRead(file, id) { if (!file.read.includes(id)) file.read.push(id); file.due = file.due.filter(other => other !== id); }
+// What to read on the way to race n. The first form says who you are, so it comes before any other race too.
+const waiting = (file, n) => [...file.due, ...new Set(['b0', `b${n}`])].filter(id => !file.read.includes(id));
+// The choice is there to be made. It stays open for as long as you like.
+const undecided = file => !file.ending && [...file.read, ...file.due].includes(CHOICE);
+function sign(file, ending) { file.ending = ending; }
+// Every form that can be read again, in order, with `open` races open. Of the two endings, only the one chosen.
+const drawer = (file, open) => FORMS.filter(id => ENDINGS.includes(id) ? id === file.ending : file.read.includes(id) || file.due.includes(id) || Number(id[1]) < (id[0] === 'b' ? open : open - 1));
 // The league: eight races, the people you race against, the garage and what is kept between races. No drawing in here.
 // build.mjs puts this file into index.html without `import` lines and the word `export`.
 
@@ -1101,7 +1326,7 @@ const EVENTS = [
   { id: 'final', seed: 97, corners: [[0, 0], [7, 0], [7, 6], [4, 6], [4, 3], [0, 3]], laps: 4, skill: 1.5, people: 140, clock: 50, prize: 10000, rivals: ['duke', 'grim', 'polly', 'whippy', 'kerb'] },
 ];
 const PRICES = [1500, 4000, 8000, 15000], START = 600;
-const newCareer = () => ({ credits: START, parts: { engine: 0, armour: 0, ram: 0 }, open: 1, at: 0, grade: 1, blood: 0 });
+const newCareer = () => ({ credits: START, parts: { engine: 0, armour: 0, ram: 0 }, open: 1, at: 0, grade: 1, blood: 0, file: newFile() });
 const priceOf = (career, part) => career.parts[part] < TOP ? PRICES[career.parts[part]] : null;
 function buy(career, part) {
   const price = priceOf(career, part);
@@ -1116,14 +1341,15 @@ function settle(career, race) {
   const { won, how, place } = race.over, event = EVENTS[career.at], made = race.credits - career.credits;
   const prize = won ? Math.round(event.prize * (how === 'laps' ? [1, 0.7, 0.5, 0.35, 0.25, 0.2][place - 1] : 1.5)) : 0, before = career.credits;
   career.credits = Math.max(START, Math.floor(won ? race.credits + prize : before + (made > 0 ? made / 2 : made)));
+  if (won) turnIn(career.file, career.at);
   const first = won && career.open === career.at + 1 && career.open < EVENTS.length, last = won && career.at === EVENTS.length - 1;
   if (first) { career.open++; career.at++; }
   return { prize, first, last, brought: career.credits - before };
 }
-// A saved career, if it holds up; otherwise a new one.
+// A saved career, if it holds up; otherwise a new one. One from before the story has no file yet, and gets one.
 function career(kept) {
   const whole = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
-  return kept && whole(kept.credits, 0, 1e9) && whole(kept.open, 1, EVENTS.length) && whole(kept.at, 0, kept.open - 1) && whole(kept.grade, 0, GRADES.length - 1) && whole(kept.blood, 0, 2) && PARTS.every(p => whole(kept.parts?.[p], 0, TOP)) ? kept : newCareer();
+  return kept && whole(kept.credits, 0, 1e9) && whole(kept.open, 1, EVENTS.length) && whole(kept.at, 0, kept.open - 1) && whole(kept.grade, 0, GRADES.length - 1) && whole(kept.blood, 0, 2) && PARTS.every(p => whole(kept.parts?.[p], 0, TOP)) ? Object.assign(kept, { file: fileOf(kept.file) }) : newCareer();
 }
 
 // ---- Glow, music and slow motion -----------------------------------------------------------------
@@ -1372,7 +1598,7 @@ function show_(e) {
 function finish() {
   const { won, how, place: at } = race.over, got = settle(own, race); keepCareer(); score = race.credits + got.prize;
   const lines = [say(`o_${how}`, { n: at }), say('tally', { killed: race.killed, crowd: race.crowd, wrecks: race.wrecks })]; if (got.first) lines.push(say('opened', { name: say(`v_${EVENTS[own.at].id}`) })); if (got.last) lines.push(say('champion'));
-  put_('over-money', got.prize ? say('prize', { n: formatScore(got.prize), all: formatScore(own.credits) }) : say('kept', { all: formatScore(own.credits) })); fill($('again'), won ? 'nextRace' : 'again'); endRound(won, { title: say(got.last ? 'won' : won ? 'youWon' : how === 'time' ? 'timeUp' : 'writtenOff'), detail: lines.join(' ') }); quiet();
+  put_('over-money', got.prize ? say('prize', { n: formatScore(got.prize), all: formatScore(own.credits) }) : say('kept', { all: formatScore(own.credits) })); fill($('again'), won ? 'nextRace' : 'again'); endRound(won, { title: say(got.last ? 'won' : won ? 'youWon' : how === 'time' ? 'timeUp' : 'writtenOff'), detail: sentences(lines, LANG) }); quiet();
 }
 
 function update(dt) {
@@ -1404,14 +1630,14 @@ const beat_ = { next: 0, n: 0 }; function drums() {
 
 const _T = new THREE.Matrix4(), _P = new THREE.Vector3();
 function draw(dt) {
-  const { me } = race, going = state === 'playing', ahead_ = going && race.count <= 0 ? left : 0, ease = (a, b, k) => THREE.MathUtils.damp(a, b, k, dt); document.body.classList.toggle('playing', going); document.body.classList.toggle('hurt', me.hp < me.tune.hp * 0.35);
+  formPad(); const { me } = race, going = state === 'playing', ahead_ = going && race.count <= 0 ? left : 0, ease = (a, b, k) => THREE.MathUtils.damp(a, b, k, dt); document.body.classList.toggle('playing', going); document.body.classList.toggle('hurt', me.hp < me.tune.hp * 0.35);
   // Cars, a little ahead of the rules' last step so that they move evenly on any screen.
   for (const [c, v] of views) {
     v.position.set(c.x + c.vx * ahead_, c.y, c.z + c.vz * ahead_); const slide = c.vz * Math.cos(c.angle) - c.vx * Math.sin(c.angle), pull = going ? ahead(c) - (v.was ?? 0) : 0; v.was = ahead(c); v.lean = ease(v.lean, clamp(slide * 0.02, -0.14, 0.14), 8); v.dip = ease(v.dip, c.y > 0 ? clamp(c.vy * 0.04, -0.3, 0.3) : clamp(pull * 0.12, -0.05, 0.05), 6);
     v.rotation.set(v.lean, -c.angle, v.dip, 'YXZ'); if (going) for (const w_ of v.wheels) w_.rotation.z -= ahead(c) * dt / 0.36; dent(v, c.dents); if (v.spikes) v.spikes.visible = !!race.perks.spikes; if (c.wreck && !v.burnt) { v.burnt = true; v.traverse(o => { if (o.isMesh) o.material = scorched; }); }
   }
   // The camera: behind the car and a little late, further back when fast, never inside a house. On the title it circles.
-  const fast = speedOf(me); if (state === 'title') { eye.turn += dt * (calm() ? 0 : 0.12); eye.far = 8.5; eye.y = 3.2; } else { const back = isHeld('down') && ahead(me) < -4 ? Math.PI : 0, off = Math.atan2(Math.sin(me.angle + back - eye.turn), Math.cos(me.angle + back - eye.turn)); eye.turn += off * (1 - Math.exp(-(back ? 3 : 4.5) * dt)); eye.far = ease(eye.far, [7.2, 11, 5.4][view] + fast * 0.05, 4); eye.y = ease(eye.y, [2.9, 7, 1.9][view] + me.y * 0.6 + fast * 0.012, 4); }
+  const fast = speedOf(me); if (state === 'title' || (state === 'form' && race.count === 3)) { eye.turn += dt * (calm() ? 0 : 0.12); eye.far = 8.5; eye.y = 3.2; } else { const back = isHeld('down') && ahead(me) < -4 ? Math.PI : 0, off = Math.atan2(Math.sin(me.angle + back - eye.turn), Math.cos(me.angle + back - eye.turn)); eye.turn += off * (1 - Math.exp(-(back ? 3 : 4.5) * dt)); eye.far = ease(eye.far, [7.2, 11, 5.4][view] + fast * 0.05, 4); eye.y = ease(eye.y, [2.9, 7, 1.9][view] + me.y * 0.6 + fast * 0.012, 4); }
   let far = eye.far; const cx = me.x + me.vx * ahead_, cz = me.z + me.vz * ahead_; for (let d = 2; d < eye.far; d += 0.5) { const t = tileAt(race.city, cx - Math.cos(eye.turn) * (d + 0.7), cz - Math.sin(eye.turn) * (d + 0.7)); if (t === BUILDING) { far = Math.max(2.4, d - 0.3); break; } }
   eye.room = Math.min(far, ease(eye.room ?? far, far, 6)); camera.position.set(cx - Math.cos(eye.turn) * eye.room, eye.y + (eye.far - eye.room) * 0.35, cz - Math.sin(eye.turn) * eye.room); camera.lookAt(cx + Math.cos(eye.turn) * 5, 1.1 + me.y * 0.8, cz + Math.sin(eye.turn) * 5); const fov = 62 + (calm() ? 0 : clamp(fast - 14, 0, 26) * 0.6 + (race.perks.turbo ? 8 : 0)); if (Math.abs(camera.fov - fov) > 0.1) { camera.fov = ease(camera.fov, fov, 4); camera.updateProjectionMatrix(); }
   const mx = cx + Math.cos(eye.turn) * 34, mz = cz + Math.sin(eye.turn) * 34; sun.position.set(mx - 40, 78, mz + 34); sun.target.position.set(mx, 0, mz);
@@ -1439,23 +1665,72 @@ function dials(going) {
 function buildGarage() {
   const button = (box, act) => { const b = document.createElement('button'); b.onclick = act; $(box).append(b); return b; };
   for (const n of [0, 1, 2]) button('grades', () => { own.grade = n; changed(); }); PARTS.forEach((p, n) => button('parts', () => { shop(n); }));
-  $('before').onclick = () => { choose(own, -1); changed(true); }; $('after').onclick = () => { choose(own, 1); changed(true); }; $('to-garage').onclick = toGarage; garage();
+  $('before').onclick = () => { choose(own, -1); changed(true); }; $('after').onclick = () => { choose(own, 1); changed(true); }; $('to-garage').onclick = () => pastForms(toGarage); buildForms(); garage();
 }
 function changed(place_) { keepCareer(); garage(); if (place_) { reset(); urge(`${$('event').textContent}. ${$('about').textContent}`); } }
 function shop(n) { if (buy(own, PARTS[n])) { sound(520, 0.12, 'triangle', 780, 0.16); changed(); reset(); urge($('parts').children[n].textContent); } else { sound(140, 0.1, 'triangle', 100, 0.12); urge(say('tooDear')); } }
 function garage() {
-  const e = EVENTS[own.at]; put_('event', `${own.at + 1}/${EVENTS.length} ${say(`v_${e.id}`)}`); put_('about', say('about', { laps: e.laps, people: e.people, prize: formatScore(e.prize) })); put_('purse', say('purse', { n: formatScore(own.credits) })); for (const id of ['before', 'after']) $(id).disabled = own.open < 2;
+  const e = EVENTS[own.at]; put_('event', `${own.at + 1}/${EVENTS.length} ${say(`v_${e.id}`)}`); put_('about', say('about', { laps: e.laps, people: e.people, prize: formatScore(e.prize) })); put_('purse', say('purse', { n: formatScore(own.credits) })); fill($('to-file'), undecided(own.file) ? 'fileOpen' : 'fileKey'); for (const id of ['before', 'after']) $(id).disabled = own.open < 2;
   [...$('grades').children].forEach((b, n) => { b.textContent = say(`g${n}`); b.classList.toggle('on', own.grade === n); b.setAttribute('aria-pressed', own.grade === n); });
   [...$('parts').children].forEach((b, n) => { const part = PARTS[n], price = priceOf(own, part), key = document.createElement('b'); key.textContent = `${n + 1} `; b.replaceChildren(key, `${say(`b_${part}`)} ${own.parts[part]}/${TOP} · ${price === null ? say('full') : formatScore(price)}`); b.style.opacity = price === null || own.credits >= price ? 1 : 0.6; });
 }
 function toGarage() { show('title'); garage(); reset(); }
 function screenInput(code) {
-  if (state !== 'title') { if (ACTIONS.garage.includes(code)) { toGarage(); return true; } return false; }
+  if (state !== 'title') { if (ACTIONS.garage.includes(code)) { pastForms(toGarage); return true; } if (ACTIONS.action.includes(code)) { toRace(); return true; } return false; }
+  if (ACTIONS.action.includes(code)) { toRace(); return true; } if (ACTIONS.file.includes(code)) { openFile(); return true; }
   for (const [n, k] of ['one', 'two', 'three'].entries()) if (ACTIONS[k].includes(code)) { shop(n); return true; }
   const by = ACTIONS.left.includes(code) ? -1 : ACTIONS.right.includes(code) ? 1 : 0; if (by) { choose(own, by); changed(true); return true; }
   const up = ACTIONS.up.includes(code) ? 1 : ACTIONS.down.includes(code) ? -1 : 0; if (up) { own.grade = clamp(own.grade + up, 0, 2); changed(); urge(say(`g${own.grade}`)); return true; } return false;
 }
 function gameOptions(setting) { setting(say('optBlood'), [say('blood0'), say('blood1'), say('blood2')], own.blood, n => { own.blood = n; keepCareer(); }); }
+// ---- The claim forms on screen ----------------------------------------------------------------------
+// A screen of the game's own. The shared frame doesn't know it, so its keys and its gamepad buttons are read here.
+SCREENS.push('form'); { const box = $('form').firstElementChild; box.tabIndex = -1; box.setAttribute('role', 'dialog'); box.setAttribute('aria-labelledby', 'form-name'); box.setAttribute('aria-describedby', 'form-text form-stamp'); }
+const PAUSING = ACTIONS.pause; let pile = [], sheet = 0, browsing = false, goOn = null, goBack = null, padWas = new Set(), formWas = false;
+const formRows = id => say(`s_${id}`).split('\n').map(row => row.split('|')), formSaid = id => sentences([say(`h_${id}`), ...formRows(id).map(row => row.join(LANG === 'zh' ? '：' : LANG === 'fr' ? ' : ' : ': ')), say(`k_${id}`)], LANG);
+
+// ids: the forms, one after the other. onward: what comes after the last. back: where Esc leads. at: the one to begin with, when browsing the whole file.
+function openForms(ids, onward_, back, at) { pile = ids; sheet = at ?? 0; browsing = at !== undefined; goOn = onward_; goBack = back; layForm(); show('form'); formKeys(); }
+function layForm() {
+  const id = pile[sheet], choice = id === CHOICE, box = $('form'), fresh = state !== 'form'; markRead(own.file, id); keepCareer(); box.dataset.id = id;
+  put_('form-name', say(`h_${id}`)); put_('form-no', say('formNo', { n: FORMS.indexOf(ENDINGS.includes(id) ? ENDINGS[0] : id) + 1, of: FORMS.length - 1 })); put_('form-stamp', say(`k_${id}`));
+  $('form-text').replaceChildren(...formRows(id).map(([what, text]) => { const p = document.createElement('p'), b = document.createElement('b'), s = document.createElement('span'); b.textContent = what; s.textContent = text; p.append(b, ' ', s); return p; }));
+  $('form-sign').hidden = !choice; ENDINGS.forEach(e => { $(`sign-${e}`).classList.toggle('on', own.file.ending === e); $(`sign-${e}`).setAttribute('aria-pressed', own.file.ending === e); });
+  $('form-before').hidden = $('form-after').hidden = !browsing; $('form-before').disabled = !sheet; $('form-after').disabled = sheet === pile.length - 1; fill($('form-on'), browsing ? 'back' : choice && !own.file.ending ? 'decideLater' : 'putAway');
+  const stamp = $('form-stamp'); stamp.classList.remove('thump'); if (!calm()) { void stamp.offsetWidth; stamp.classList.add('thump'); } noise(0.09, 0.4, 260); sound(95, 0.09, 'square', 50, 0.1);
+  if (!fresh) { if (!document.activeElement?.getClientRects().length || document.activeElement.disabled) box.firstElementChild.focus({ preventScroll: true }); box.scrollTop = 0; urge(formSaid(id)); }
+}
+function closeForms() { const back = goBack; back(); formKeys(); }
+function nextForm() { if (browsing || (pile[sheet] === CHOICE && !own.file.ending)) return closeForms(); if (++sheet < pile.length) return layForm(); const onward_ = goOn; onward_(); formKeys(); }
+function turnPage(by) { if (sheet + by < 0 || sheet + by >= pile.length) return; sheet += by; layForm(); }
+function signForm(ending) { sign(own.file, ending); keepCareer(); log('info', 'signed', ending); garage(); pile = browsing ? drawer(own.file, own.open) : [...pile.slice(0, sheet + 1), ending, ...pile.slice(sheet + 1).filter(id => !ENDINGS.includes(id))]; sheet = pile.indexOf(ending); layForm(); }
+// To the race or to the garage, past whatever is to be read first. A fixed seed is for pictures and tests of a race, so it skips the story.
+function toRace() { const ids = FIXED_SEED ? [] : waiting(own.file, own.at), from = state; if (ids.length) openForms(ids, startRound, () => show(from)); else startRound(); }
+function pastForms(then) { if (own.file.due.length && !FIXED_SEED) openForms([...own.file.due], then, then); else then(); }
+function openFile() { const ids = drawer(own.file, own.open); openForms(ids, null, () => { show('title'); garage(); $('to-file').focus({ preventScroll: true }); }, own.file.due.length ? ids.indexOf(own.file.due[0]) : ids.length - 1); }
+
+// Space puts a form away, Esc goes back. Neither ever makes the choice: with nothing in focus, Space only goes to it.
+function formSpace() { if (pile[sheet] === CHOICE && !browsing && !own.file.ending) $(`sign-${ENDINGS[0]}`).focus(); else nextForm(); }
+function formKeys() { ACTIONS.pause = state === 'form' ? [] : PAUSING; }
+addEventListener('keydown', event => {
+  if (state !== 'form' || event.ctrlKey || event.metaKey || event.altKey) return;
+  const key = keyBinding(event), on = event.target.closest?.('button'), by = ACTIONS.left.includes(key) || ACTIONS.up.includes(key) ? -1 : ACTIONS.right.includes(key) || ACTIONS.down.includes(key) ? 1 : 0;
+  if (PAUSING.includes(key)) { if (!event.repeat) closeForms(); }
+  else if (ACTIONS.action.includes(key) || key === 'Enter') { if (on) return; if (!event.repeat) formSpace(); }
+  else if (by && (ACTIONS.up.includes(key) || ACTIONS.down.includes(key)) && $('form').scrollHeight > $('form').clientHeight + 1) $('form').scrollBy(0, by * 80);
+  else if (by && browsing && (ACTIONS.left.includes(key) || ACTIONS.right.includes(key))) turnPage(by);
+  else if (by) { const all = [...$('form').querySelectorAll('button')].filter(b => !b.disabled && b.getClientRects().length), at = all.indexOf(document.activeElement); all[at < 0 ? 0 : (at + by + all.length) % all.length].focus(); }
+  else return;
+  event.preventDefault(); event.stopImmediatePropagation(); _unlockSound();
+}, true);
+// A click beside the buttons starts a race too, so it has to come past the forms.
+renderer.domElement.addEventListener('pointerdown', event => { if (['title', 'over', 'won'].includes(state) && event.button === 0) { event.stopImmediatePropagation(); _unlockSound(); toRace(); } }, true);
+// The frame moves the focus with a gamepad and presses what is in focus. What it leaves alone is done here: B, Start, and A with nothing in focus.
+function formPad() {
+  const fresh = [..._padHeld].filter(key => !padWas.has(key)), was = formWas; padWas = new Set(_padHeld); formWas = state === 'form'; formKeys(); if (!was || !formWas) return;
+  if (fresh.includes('back') || fresh.includes('Escape')) closeForms(); else if (fresh.includes('press') && !document.activeElement?.closest('#form button')) formSpace();
+}
+function buildForms() { for (const [id, act] of [['form-on', nextForm], ['form-before', () => turnPage(-1)], ['form-after', () => turnPage(1)], ['to-file', openFile], ['begin', toRace], ['again', toRace], ...ENDINGS.map(e => [`sign-${e}`, () => signForm(e)])]) $(id).onclick = act; }
 // =============================================================================
 // THE FRAME, PART TWO: screens, rounds and the loop. The same in every one of these games.
 // =============================================================================
@@ -1504,7 +1779,9 @@ function _frame(dt) {
 
   if (wasPressed('mute')) { _muted = !_muted; saved.set('muted', _muted); }
   if (state === 'help') {
-    if (_pressed.size || wasClicked(0)) show(_helpFrom);
+    const way = (_pressed.has('ArrowDown') ? 1 : 0) - (_pressed.has('ArrowUp') ? 1 : 0);
+    if (way && $('help').scrollHeight > $('help').clientHeight + 1) $('help').scrollBy(0, way * 100);       // more than fits: these keys read on
+    else if (_pressed.size || wasClicked(0)) show(_helpFrom);
   } else if (state === 'options') {
     if (wasPressed('pause') || wasPressed('options')) closeOptions();
   } else if (wasPressed('options') && state !== 'playing') {

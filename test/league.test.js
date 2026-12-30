@@ -16,7 +16,7 @@ test('eight races, each with five known rivals, more work and a bigger prize tha
   assert.equal(new Set(L.EVENTS.map(e => e.seed)).size, 8);
 });
 test('parts cost more each time, and no more than you have', () => {
-  const c = L.newCareer(); assert.deepEqual(c, { credits: 600, parts: { engine: 0, armour: 0, ram: 0 }, open: 1, at: 0, grade: 1, blood: 0 }); assert.equal(L.buy(c, 'engine'), false); assert.equal(c.parts.engine, 0);
+  const c = L.newCareer(); assert.deepEqual(c, { credits: 600, parts: { engine: 0, armour: 0, ram: 0 }, open: 1, at: 0, grade: 1, blood: 0, file: { read: [], due: [], ending: null } }); assert.equal(L.buy(c, 'engine'), false); assert.equal(c.parts.engine, 0);
   c.credits = 5500; assert.equal(L.buy(c, 'engine'), true); assert.equal(L.buy(c, 'engine'), true); assert.deepEqual([c.credits, c.parts.engine, c.parts.ram], [0, 2, 0]); assert.equal(L.priceOf(c, 'engine'), 8000);
   c.credits = 1e6; while (L.buy(c, 'ram')); assert.deepEqual([c.parts.ram, c.credits, L.priceOf(c, 'ram')], [4, 1e6 - 28500, null]);
 });
@@ -34,4 +34,13 @@ test('a lost race keeps half of what was made, all of what was spent, and leaves
 test('a saved career is used only if it holds up', () => {
   const good = { credits: 10, parts: { engine: 4, armour: 0, ram: 1 }, open: 8, at: 7, grade: 2, blood: 2 }; assert.equal(L.career(good), good); assert.deepEqual(L.career({ ...good, credits: 0, at: 0, grade: 0, blood: 0, parts: { engine: 0, armour: 4, ram: 0 }, open: 1 }).open, 1);
   for (const bad of [null, { credits: -1 }, { credits: 1.5 }, { credits: 2e9 }, { open: 0 }, { open: 9 }, { at: 8 }, { at: -1 }, { open: 2, at: 2 }, { grade: 3 }, { grade: -1 }, { blood: 3 }, { blood: 'red' }, { parts: null }, { parts: { engine: 5, armour: 0, ram: 0 } }, { parts: { engine: 0, armour: 0 } }]) assert.deepEqual(L.career(bad && { ...good, ...bad }), L.newCareer(), JSON.stringify(bad));
+});
+test('a win hands in the claim form of its race, a loss does not', () => {
+  const c = L.newCareer(); L.settle(c, race({ won: false, how: 'time', place: 1 }, 600)); assert.deepEqual(c.file.due, []);
+  L.settle(c, race({ won: true, how: 'laps', place: 1 }, 600)); L.settle(c, race({ won: true, how: 'laps', place: 1 }, 600)); assert.deepEqual(c.file.due, ['a0', 'a1']);
+  Object.assign(c, { open: 8, at: 7 }); L.settle(c, race({ won: true, how: 'laps', place: 1 }, 600)); assert.deepEqual(c.file.due, ['a0', 'a1', 'a7']);
+});
+test('a career from before the story goes on, with an empty file; a spoilt file costs nothing else', () => {
+  const old = { credits: 9000, parts: { engine: 2, armour: 1, ram: 0 }, open: 5, at: 4, grade: 2, blood: 1 }, now = L.career({ ...old }); assert.deepEqual(now, { ...old, file: { read: [], due: [], ending: null } });
+  assert.deepEqual(L.career({ ...old, file: 'coffee' }), now); assert.deepEqual(L.career({ ...old, file: { read: ['b0'], due: ['a3'], ending: null } }).file, { read: ['b0'], due: ['a3'], ending: null });
 });

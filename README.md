@@ -5,6 +5,7 @@ Race, wreck or run over everything in your way, for [Omarchy](https://omarchy.or
 ![Dented, with a rival close behind](screenshot.png)
 
 - Eight races through eight cities, each won in any of three ways: finish the laps, wreck all five rivals, or clear the streets of people.
+- There is a story. You are Dot Crupper, a claims assessor who stamped “WRITE-OFF” on other people's cars for 40 years, until Everlast Mutual sacked her a week before her pension. Your rivals are the claims you refused, and short claim forms before and after each race tell what Everlast is up to. Each form goes away with one key, and the claims file on the title keeps them all.
 - The clock runs down. Gates, crashes and people hit give seconds back.
 - Hits in a row pay more, and more again backwards, sideways or in the air. Everyone in the streets is an adult, and pensioners pay best.
 - Fifteen perks lie about in barrels: turbo, spikes, a people magnet, tyres of ice and worse.
@@ -23,18 +24,19 @@ Race, wreck or run over everything in your way, for [Omarchy](https://omarchy.or
 | ← → and ↑ ↓ | Choose a race and a grade, on the title |
 | 1, 2, 3 | Buy engine, armour or ram bar, on the title |
 | B | To the garage, after a race |
+| L | Open the claims file, on the title |
 | I | Read out where things stand |
 | O | Options, when paused or on the title |
 | Esc or P | Pause, resume, or go back to the list |
 | M | Sound on or off |
 
-With a gamepad, the stick or the cross steers and the triggers drive. A is the handbrake, X repairs, Y calls for a tow, the right bumper changes the view, Start pauses. On the title, X, Y and the right bumper buy the three parts, and B goes to the garage after a race.
+With a gamepad, the stick or the cross steers and the triggers drive. A is the handbrake, X repairs, Y calls for a tow, the right bumper changes the view, Start pauses. On the title, X, Y and the right bumper buy the three parts. On the title, pause, end and options screens the stick or the cross goes from button to button, A presses and B goes back.
 
 One HTML file drawn with three.js, with nothing to download. It follows your Omarchy theme: a city by day in a light theme, by night in a dark one.
 
 ## For everyone
 
-- English, Portuguese, Spanish, French and German. It follows your system, or choose in the options. The translations were made by an AI and no native speaker has checked them yet, so corrections are welcome.
+- English, Portuguese, Spanish, French, German and Chinese (Simplified). It follows your system, or choose in the options. The translations were made by an AI and no native speaker has checked them yet, so corrections are welcome.
 - Playable by keyboard alone or with a gamepad.
 - Laps, perks, wrecks and the clock's last seconds are read out by screen readers, but driving needs sight. Nobody has tested it with a real screen reader.
 - Options (O) for less movement and no glow. Less movement is the default if your system asks for it. Text colours are adjusted where a theme would make them hard to read.
@@ -45,7 +47,7 @@ One HTML file drawn with three.js, with nothing to download. It follows your Oma
 Change the parts in `src/`, then run `npm run build` to put them together into `index.html`. There is nothing to install.
 
 - `npm test` runs the unit tests and checks that `index.html` is up to date. One of them has a computer driver play three whole races, and compares it with a recording. If you change the rules on purpose, `npm run record` makes a new one.
-- `npm run coverage` and `npm run mutation` test the tests of the city, the cars, the crowd, the races and the league.
+- `npm run coverage` and `npm run mutation` test the tests of the city, the cars, the crowd, the races, the league and the story.
 - All texts are in `src/words.js` and `src/shared/words.js`, one block for each language.
 - `npm run browser` plays the game in a headless browser.
 

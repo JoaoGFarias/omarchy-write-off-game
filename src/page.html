@@ -36,6 +36,16 @@
   #over-detail { max-width: 720px; line-height: 1.5; margin: 0 auto; }
   [hidden] { display: none !important; }
   #title h1 { margin-bottom: 6px; } #title p { margin: 5px 0; } #title .row { margin: 9px 0; }
+  /* The claim forms: paper in the theme's colours, two holes for the file, ruled lines, and a rubber stamp. */
+  #form { --paper: color-mix(in srgb, var(--foreground) 8%, var(--background)); } #form > div { position: relative; width: min(92vw, 720px); padding: 20px 30px 14px 62px; text-align: left; border-radius: 3px; border: 1px solid var(--edge); background: radial-gradient(circle at 26px 27%, var(--background) 9px, transparent 10px), radial-gradient(circle at 26px 73%, var(--background) 9px, transparent 10px), linear-gradient(90deg, transparent 47px, color-mix(in srgb, var(--red) 55%, transparent) 47px 48px, transparent 48px), var(--paper); box-shadow: 7px 8px 0 -1px color-mix(in srgb, var(--foreground) 16%, var(--background)), 0 14px 40px color-mix(in srgb, #000 45%, transparent); }
+  #form-top { display: flex; justify-content: space-between; margin: 0 !important; padding-bottom: 5px; border-bottom: 3px double var(--edge); font-size: 15px !important; } #form-top span:first-child { font-weight: 700; letter-spacing: 1px; } #form[data-id="stamp"] #form-top span:first-child { text-decoration: line-through 3px var(--red-text); }
+  #form-head { display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 62px; } #form h1 { margin: 0 !important; font-size: 25px; letter-spacing: 0; color: var(--text); }
+  #form-stamp { flex: none; max-width: 46%; box-sizing: border-box; padding: 3px 13px; transform: rotate(-7deg); text-align: center; font-size: 22px; font-weight: 800; letter-spacing: 2px; color: var(--red-text); border: 3px solid; outline: 1px solid; outline-offset: 2px; border-radius: 5px; opacity: .92; } #form-stamp.thump { animation: thump .22s ease-in; } @keyframes thump { from { transform: rotate(-16deg) scale(2.1); opacity: 0; } } #form[data-id="stamp"] #form-stamp { font-size: 30px; }
+  #form-text p { display: grid; grid-template-columns: 9.5em 1fr; gap: 14px; margin: 0; padding: 7px 0; font-size: 16px; line-height: 1.4; border-bottom: 1px dotted var(--edge); } #form-text b { font-weight: 400; color: var(--soft); }
+  #form-way { display: flex; justify-content: center; gap: 12px; margin: 10px 0 0 !important; } #form .row { margin: 12px 0 0; }
+  @media (max-height: 640px) { #form > div { padding: 12px 22px 8px 56px; } #form-head { min-height: 46px; } #form h1 { font-size: 21px; } #form-stamp { font-size: 18px; } #form-text p { padding: 4px 0; font-size: 14px; } }
+  @media (max-height: 420px) { #form > div { width: 97vw; padding: 5px 14px 3px 50px; } #form-top { font-size: 12px !important; padding-bottom: 1px; } #form-head { min-height: 34px; } #form h1 { font-size: 17px; } #form-stamp, #form[data-id="stamp"] #form-stamp { font-size: 14px; padding: 1px 9px; border-width: 2px; } #form-text p { grid-template-columns: 9em 1fr; gap: 10px; padding: 2px 0 !important; margin: 0 !important; font-size: 13px; line-height: 1.3; } #form-way { margin-top: 3px !important; } }
+  @media (max-height: 420px) { #hud { inset: 6px 10px auto 10px; right: auto; font-size: 13px; gap: 5px; max-width: calc(50vw - 62px); } #hud > span, #tip, #gun { padding: 3px 8px; } #panel { inset: auto 10px 5px 10px; font-size: 13px; } #clock { top: 6px; font-size: 26px; padding: 0 12px; } #herald { top: 48px; font-size: 17px; padding: 5px 16px; } #count { font-size: 80px; } #map { right: 10px; top: 8px; width: 116px; height: 116px; } #perks { left: 10px; bottom: 36px; gap: 3px; font-size: 13px; } #perks span { width: 150px; padding: 2px 8px; } .bar { width: 120px; height: 13px; } #garage { font-size: 13px; } #garage p { margin: 1px 0 !important; } #event { font-size: 15px; } #garage .row button { min-width: 9em; } #title p { margin: 1px 0 !important; } }
   #help table { margin: 12px auto; border-spacing: 20px 6px; font-size: 18px; text-align: left; }
 </style>
 <!-- three.js 0.180 and its bloom passes, as one global THREE. Game Vibes keeps
@@ -64,7 +74,7 @@
   </div>
   <p data-say="keysTitle"></p>
   <button id="begin" class="plain" data-say="begin"></button>
-  <p class="dim"><button id="to-options" class="plain" data-say="optionsKey"></button></p>
+  <p class="dim"><button id="to-file" class="plain"></button> <button id="to-options" class="plain" data-say="optionsKey"></button></p>
 </div></div>
 
 <div id="paused" class="screen"><div>
@@ -84,6 +94,14 @@
   <p class="dim"><button id="to-garage" class="plain" data-say="toGarage"></button></p>
 </div></div>
 
+<div id="form" class="screen"><div>
+  <p id="form-top"><span data-say="firm"></span> <span id="form-no"></span></p>
+  <div id="form-head"><h1 id="form-name"></h1><span id="form-stamp"></span></div>
+  <div id="form-text"></div>
+  <div class="row" id="form-sign" role="group" hidden><button id="sign-money" data-say="signMoney"></button><button id="sign-stamp" data-say="signStamp"></button></div>
+  <p id="form-way"><button id="form-before" class="plain" data-say="earlier"></button> <button id="form-on" class="plain"></button> <button id="form-after" class="plain" data-say="later"></button></p>
+</div></div>
+
 <div id="help" class="screen"><div>
   <h1 data-say="controls"></h1>
   <table>
@@ -95,6 +113,7 @@
     <tr><td class="key">Esc / P</td><td data-say="kPause"></td></tr>
     <tr><td class="key">M</td><td data-say="kMute"></td></tr>
     <tr><td class="key">I</td><td data-say="kInfo"></td></tr>
+    <tr><td class="key">L</td><td data-say="kFile"></td></tr>
     <tr><td class="key">O</td><td data-say="kOptions"></td></tr>
   </table>
   <p class="dim" data-say="close"></p>
@@ -121,9 +140,9 @@ const KEY_REPEAT = true;                  // true: a held move key repeats, for 
 const ACTIONS = {
   left: ['ArrowLeft', 'a'], right: ['ArrowRight', 'd'], up: ['ArrowUp', 'w'], down: ['ArrowDown', 's'],
   action: ['Space'], mend: ['e'], tow: ['t'], view: ['c'], one: ['1', 'e'], two: ['2', 't'], three: ['3', 'c'], garage: ['b'], pause: ['Escape', 'p'], leave: ['q'], mute: ['m'], help: ['/', '?'], options: ['o'],
-  info: ['i'],
+  info: ['i'], file: ['l'],
 };
-const PAD = { 1: 'b', 2: 'e', 3: 't', 5: 'c', 6: 'ArrowDown', 7: 'ArrowUp', 8: '?' };      // what a gamepad's other buttons press
+const PAD = { 2: 'e', 3: 't', 5: 'c', 6: 'ArrowDown', 7: 'ArrowUp', 8: '?' };      // what a gamepad's other buttons press
 
 // @include shared/kit.js
 // @include words.js
@@ -135,12 +154,14 @@ const PAD = { 1: 'b', 2: 'e', 3: 't', 5: 'c', 6: 'ArrowDown', 7: 'ArrowUp', 8: '
 // @include motor.js
 // @include crowd.js
 // @include race.js
+// @include story.js
 // @include league.js
 // @include shared/effects.js
 // @include town.js
 // @include cars.js
 // @include people.js
 // @include game.js
+// @include forms.js
 // @include shared/loop.js
 </script>
 </body>

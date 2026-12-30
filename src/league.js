@@ -1,6 +1,7 @@
 // The league: eight races, the people you race against, the garage and what is kept between races. No drawing in here.
 // build.mjs puts this file into index.html without `import` lines and the word `export`.
 import { GRADES, PARTS, TOP } from './race.js';
+import { fileOf, newFile, turnIn } from './story.js';
 
 // The drivers, all of them grown up. spite: how gladly they leave the track to come for you.
 export const DRIVERS = {
@@ -18,7 +19,7 @@ export const EVENTS = [
   { id: 'final', seed: 97, corners: [[0, 0], [7, 0], [7, 6], [4, 6], [4, 3], [0, 3]], laps: 4, skill: 1.5, people: 140, clock: 50, prize: 10000, rivals: ['duke', 'grim', 'polly', 'whippy', 'kerb'] },
 ];
 export const PRICES = [1500, 4000, 8000, 15000], START = 600;
-export const newCareer = () => ({ credits: START, parts: { engine: 0, armour: 0, ram: 0 }, open: 1, at: 0, grade: 1, blood: 0 });
+export const newCareer = () => ({ credits: START, parts: { engine: 0, armour: 0, ram: 0 }, open: 1, at: 0, grade: 1, blood: 0, file: newFile() });
 export const priceOf = (career, part) => career.parts[part] < TOP ? PRICES[career.parts[part]] : null;
 export function buy(career, part) {
   const price = priceOf(career, part);
@@ -33,12 +34,13 @@ export function settle(career, race) {
   const { won, how, place } = race.over, event = EVENTS[career.at], made = race.credits - career.credits;
   const prize = won ? Math.round(event.prize * (how === 'laps' ? [1, 0.7, 0.5, 0.35, 0.25, 0.2][place - 1] : 1.5)) : 0, before = career.credits;
   career.credits = Math.max(START, Math.floor(won ? race.credits + prize : before + (made > 0 ? made / 2 : made)));
+  if (won) turnIn(career.file, career.at);
   const first = won && career.open === career.at + 1 && career.open < EVENTS.length, last = won && career.at === EVENTS.length - 1;
   if (first) { career.open++; career.at++; }
   return { prize, first, last, brought: career.credits - before };
 }
-// A saved career, if it holds up; otherwise a new one.
+// A saved career, if it holds up; otherwise a new one. One from before the story has no file yet, and gets one.
 export function career(kept) {
   const whole = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
-  return kept && whole(kept.credits, 0, 1e9) && whole(kept.open, 1, EVENTS.length) && whole(kept.at, 0, kept.open - 1) && whole(kept.grade, 0, GRADES.length - 1) && whole(kept.blood, 0, 2) && PARTS.every(p => whole(kept.parts?.[p], 0, TOP)) ? kept : newCareer();
+  return kept && whole(kept.credits, 0, 1e9) && whole(kept.open, 1, EVENTS.length) && whole(kept.at, 0, kept.open - 1) && whole(kept.grade, 0, GRADES.length - 1) && whole(kept.blood, 0, 2) && PARTS.every(p => whole(kept.parts?.[p], 0, TOP)) ? Object.assign(kept, { file: fileOf(kept.file) }) : newCareer();
 }
