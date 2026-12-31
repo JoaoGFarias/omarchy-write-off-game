@@ -33,7 +33,7 @@ export const entry = career => { const event = EVENTS[career.at]; return { ...ev
 export function settle(career, race) {
   const { won, how, place } = race.over, event = EVENTS[career.at], made = race.credits - career.credits;
   const prize = won ? Math.round(event.prize * (how === 'laps' ? [1, 0.7, 0.5, 0.35, 0.25, 0.2][place - 1] : 1.5)) : 0, before = career.credits;
-  career.credits = Math.max(START, Math.floor(won ? race.credits + prize : before + (made > 0 ? made / 2 : made)));
+  career.credits = Math.max(START, Math.floor(won ? race.credits + prize : before + Math.min(made, made / 2)));
   if (won) turnIn(career.file, career.at);
   const first = won && career.open === career.at + 1 && career.open < EVENTS.length, last = won && career.at === EVENTS.length - 1;
   if (first) { career.open++; career.at++; }

@@ -44,3 +44,4 @@ test('a career from before the story goes on, with an empty file; a spoilt file 
   const old = { credits: 9000, parts: { engine: 2, armour: 1, ram: 0 }, open: 5, at: 4, grade: 2, blood: 1 }, now = L.career({ ...old }); assert.deepEqual(now, { ...old, file: { read: [], due: [], ending: null } });
   assert.deepEqual(L.career({ ...old, file: 'coffee' }), now); assert.deepEqual(L.career({ ...old, file: { read: ['b0'], due: ['a3'], ending: null } }).file, { read: ['b0'], due: ['a3'], ending: null });
 });
+test('the races and the drivers, by name', () => { assert.deepEqual(L.EVENTS.map(e => e.id), ['market', 'docks', 'bridges', 'crescent', 'hospital', 'eight', 'parade', 'final']); assert.deepEqual(Object.values(L.DRIVERS).map(d => d.name), ['Nan Slaughter', 'Gerald Grimm', 'Duke Diesel', 'Captain Kerb', 'Polly Carbonate', 'Mister Drippy']); });

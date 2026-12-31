@@ -25,7 +25,7 @@
   button { font: inherit; font-size: 17px; padding: 9px 16px; border-radius: 10px; cursor: pointer; color: var(--foreground); background: color-mix(in srgb, var(--foreground) 10%, var(--background)); border: 1px solid color-mix(in srgb, var(--foreground) 30%, transparent); } button:disabled { opacity: .45; cursor: default; } button b { color: var(--accent); }
   .row { display: flex; gap: 10px; justify-content: center; margin: 13px 0; } .row .on { border-color: var(--accent); outline: 2px solid var(--accent); }
   #gun { padding: 5px 12px; border-radius: 8px; background: color-mix(in srgb, var(--background) 86%, transparent); } .bar { position: relative; width: 190px; height: 18px; border-radius: 9px; overflow: hidden; background: color-mix(in srgb, var(--background) 80%, transparent); border: 1px solid color-mix(in srgb, var(--foreground) 40%, transparent); } .bar i { position: absolute; left: 0; height: 100%; background: var(--red); } #vest { height: 6px !important; bottom: 0; background: var(--cyan) !important; }
-  .pay { position: fixed; transform: translate(-50%, -50%); color: var(--yellow); font-size: 22px; font-weight: 700; pointer-events: none; animation: pay .9s ease-out forwards; text-shadow: 0 1px 3px var(--background); } @keyframes pay { to { transform: translate(-50%, -190%); opacity: 0; } }
+  .pay { position: fixed; transform: translate(-50%, -50%); color: var(--yellow); font-size: 22px; font-weight: 700; pointer-events: none; animation: pay .9s ease-out forwards; text-shadow: 0 1px 3px var(--background); } .pay.still { animation: none; } @keyframes pay { to { transform: translate(-50%, -190%); opacity: 0; } }
   #map { background: color-mix(in srgb, var(--background) 80%, transparent); position: fixed; right: 20px; top: 66px; width: 180px; height: 180px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--foreground) 35%, transparent); visibility: hidden; } .playing #map { visibility: visible; }
   #hud { align-content: flex-start; right: auto; max-width: calc(50vw - 110px); gap: 8px; } #hud > .dim { margin-left: 0; }
   #clock { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); padding: 2px 20px; border-radius: 10px; font-size: 44px; font-weight: 700; font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--background) 86%, transparent); } #clock.late { color: var(--red-text); }
@@ -139,7 +139,7 @@ const KEY_REPEAT = true;                  // true: a held move key repeats, for 
 
 const ACTIONS = {
   left: ['ArrowLeft', 'a'], right: ['ArrowRight', 'd'], up: ['ArrowUp', 'w'], down: ['ArrowDown', 's'],
-  action: ['Space'], mend: ['e'], tow: ['t'], view: ['c'], one: ['1', 'e'], two: ['2', 't'], three: ['3', 'c'], garage: ['b'], pause: ['Escape', 'p'], leave: ['q'], mute: ['m'], help: ['/', '?'], options: ['o'],
+  action: ['Space'], mend: ['e'], tow: ['t'], view: ['c'], one: ['1'], two: ['2'], three: ['3'], garage: ['b'], pause: ['Escape', 'p'], leave: ['q'], mute: ['m'], help: ['/', '?'], options: ['o'],
   info: ['i'], file: ['l'],
 };
 const PAD = { 2: 'e', 3: 't', 5: 'c', 6: 'ArrowDown', 7: 'ArrowUp', 8: '?' };      // what a gamepad's other buttons press
@@ -255,11 +255,11 @@ function toward(spots, at, way) {
 const WORDS = {
   en: {
     title: 'Write-Off', goal: 'Finish the laps, wreck every rival, or clear the streets. Any one of them wins.', adult: 'For adults: comic violence and a lot of blood. Options has other colours.',
-    keysTitle: '{← →} choose a race · {?} all controls', earlier: '‹ Earlier', later: 'Later ›', about: '{laps} laps, {people} people out and about, prize {prize}', purse: 'You have {n} credits', full: 'full', tooDear: 'Not enough credits', toGarage: 'Garage {B}', nextRace: 'Press {Space} for the next race',
+    keysTitle: '{← →} choose a race · {?} all controls', earlier: '‹ Earlier', later: 'Later ›', about: '{laps} laps, {people} people out and about, prize {prize}', purse: { one: 'You have {n} credit', other: 'You have {n} credits' }, full: 'full', tooDear: 'Not enough credits', toGarage: 'Garage {B}', nextRace: 'Press {Space} for the next race',
     kDrive: 'Go, brake, reverse and steer', kHand: 'Handbrake, for sliding', kMend: 'Repair the car, for credits', kTow: 'Be towed back to the street', kView: 'Change the view', g0: 'Easy', g1: 'Normal', g2: 'Hard', b_engine: 'Engine', b_armour: 'Armour', b_ram: 'Ram bar',
-    go: 'GO!', chain: '{n} in a row', old: 'Pensioner!', w_air: 'in the air', w_back: 'backwards', w_side: 'sideways', wrecked: '{who} is a write-off!', outNow: '{who} is out of the race', lapNow: 'Lap {n} of {of}', rebuilt: 'Rebuilt, for {n} credits', towed: 'Towed, for {n} credits', failing: 'The car is failing', seconds: '{n} seconds left',
-    lapOf: 'Lap {n}/{of}', placeOf: 'Place {n}', crowdLeft: 'People {n}', foesLeft: 'Rivals {n}', tipReady: 'Get ready', tipMend: 'Hold {E} to repair', tipTow: 'Stuck? {T} for a tow', stands: '{clock} seconds left. Lap {lap} of {of}, place {place}. {foes} rivals, {crowd} people. The car is at {hp} percent.',
-    youWon: 'YOU WIN', won: 'CHAMPION', timeUp: 'OUT OF TIME', writtenOff: 'WRITTEN OFF', o_laps: 'You finished in place {n}.', o_rivals: 'No rival can drive any more.', o_streets: 'Nobody is left in the streets.', o_time: 'The clock ran out.', o_writeoff: 'You could not pay for another rebuild.', tally: '{killed} of {crowd} people run over, {wrecks} cars wrecked.', prize: 'Prize {n}. You now have {all} credits.', kept: 'You now have {all} credits.', opened: 'Next: {name}.', champion: 'The insurers have stopped answering the phone.',
+    go: 'GO!', chain: '{n} in a row', old: 'Pensioner!', w_air: 'in the air', w_back: 'backwards', w_side: 'sideways', wrecked: '{who} is a write-off!', outNow: '{who} is out of the race', lapNow: 'Lap {n} of {of}', rebuilt: 'Rebuilt, for {n} credits', towed: 'Towed, for {n} credits', failing: 'The car is failing', seconds: { one: '{n} second left', other: '{n} seconds left' },
+    lapOf: 'Lap {n}/{of}', placeOf: 'Place {n}', crowdLeft: 'People {n}', foesLeft: 'Rivals {n}', tipReady: 'Get ready', tipMend: 'Hold {E} to repair', tipTow: 'Stuck? {T} for a tow', foesOn: { one: '{n} rival left', other: '{n} rivals left' }, crowdOn: { one: '{n} person in the streets', other: '{n} people in the streets' }, health: 'The car is at {hp} percent',
+    youWon: 'YOU WIN', won: 'CHAMPION', timeUp: 'OUT OF TIME', writtenOff: 'WRITTEN OFF', o_laps: 'You finished in place {n}.', o_rivals: 'No rival can drive any more.', o_streets: 'Nobody is left in the streets.', o_time: 'The clock ran out.', o_writeoff: 'You could not pay for another rebuild.', runOver: 'You ran over {n} of {crowd} people', scrapped: { one: '{n} car wrecked', other: '{n} cars wrecked' }, prize: 'Prize {n}. You now have {all} credits.', kept: { one: 'You now have {n} credit.', other: 'You now have {n} credits.' }, opened: 'Next: {name}.', champion: 'The insurers have stopped answering the phone.',
     v_market: 'Market Day', v_docks: 'Dockside Dash', v_bridges: 'Two Bridges', v_crescent: 'Crescent Crush', v_hospital: 'Hospital Run', v_eight: 'Crossed Eight', v_parade: 'Carnival Parade', v_final: 'The Last Claim', optBlood: 'Blood', blood0: 'Red', blood1: 'Green', blood2: 'None',
     p_repair: 'Repaired', p_time: '20 more seconds', p_cash: '500 credits', p_turbo: 'Turbo', p_spikes: 'Spikes', p_slow: 'Slow world', p_magnet: 'People magnet', p_heavy: 'Heavy as a tank', p_shock: 'Shock field', p_frozen: 'Frozen crowd', p_big: 'Big people', p_bouncy: 'Bouncy car', p_hops: 'Hiccups', p_ice: 'Tyres of ice', p_quick: 'Quick feet',
     firm: 'Everlast Mutual', kFile: 'Open the claims file, on the title', fileKey: 'Claims file {L}', fileOpen: 'Claims file {L}: you have not decided', formNo: 'Form {n} of {of}', putAway: 'Put it away {Space}', decideLater: 'Decide later {Esc}', signMoney: 'Take the money', signStamp: 'Stamp Everlast',
@@ -284,11 +284,11 @@ const WORDS = {
   },
   pt: {
     title: 'Write-Off', goal: 'Complete as voltas, destrua todos os rivais ou esvazie as ruas. Qualquer um deles vence.', adult: 'Para adultos: violência cômica e muito sangue. Há outras cores nas opções.',
-    keysTitle: '{← →} escolher a corrida · {?} todos os controles', earlier: '‹ Anterior', later: 'Seguinte ›', about: '{laps} voltas, {people} pessoas na rua, prêmio {prize}', purse: 'Você tem {n} créditos', full: 'máximo', tooDear: 'Créditos insuficientes', toGarage: 'Garagem {B}', nextRace: 'Pressione {Space} para a próxima corrida',
+    keysTitle: '{← →} escolher a corrida · {?} todos os controles', earlier: '‹ Anterior', later: 'Seguinte ›', about: '{laps} voltas, {people} pessoas na rua, prêmio {prize}', purse: { one: 'Você tem {n} crédito', other: 'Você tem {n} créditos' }, full: 'máximo', tooDear: 'Créditos insuficientes', toGarage: 'Garagem {B}', nextRace: 'Pressione {Space} para a próxima corrida',
     kDrive: 'Acelerar, frear, dar ré e virar', kHand: 'Freio de mão, para derrapar', kMend: 'Consertar o carro, por créditos', kTow: 'Ser rebocado de volta à rua', kView: 'Mudar a câmera', g0: 'Fácil', g1: 'Normal', g2: 'Difícil', b_engine: 'Motor', b_armour: 'Blindagem', b_ram: 'Aríete',
-    go: 'JÁ!', chain: '{n} seguidos', old: 'Aposentado!', w_air: 'no ar', w_back: 'de ré', w_side: 'de lado', wrecked: '{who}: perda total!', outNow: '{who} está fora da corrida', lapNow: 'Volta {n} de {of}', rebuilt: 'Reconstruído por {n} créditos', towed: 'Rebocado por {n} créditos', failing: 'O carro está falhando', seconds: 'Faltam {n} segundos',
-    lapOf: 'Volta {n}/{of}', placeOf: 'Posição {n}', crowdLeft: 'Pessoas {n}', foesLeft: 'Rivais {n}', tipReady: 'Prepare-se', tipMend: 'Segure {E} para consertar', tipTow: 'Presa? {T} chama o reboque', stands: 'Faltam {clock} segundos. Volta {lap} de {of}, posição {place}. {foes} rivais, {crowd} pessoas. O carro está em {hp} por cento.',
-    youWon: 'VOCÊ VENCEU', won: 'CAMPEÃ', timeUp: 'TEMPO ESGOTADO', writtenOff: 'PERDA TOTAL', o_laps: 'Você terminou na posição {n}.', o_rivals: 'Nenhum rival consegue mais dirigir.', o_streets: 'Não sobrou ninguém nas ruas.', o_time: 'O tempo acabou.', o_writeoff: 'Você não pôde pagar outra reconstrução.', tally: '{killed} de {crowd} pessoas atropeladas, {wrecks} carros destruídos.', prize: 'Prêmio {n}. Agora você tem {all} créditos.', kept: 'Agora você tem {all} créditos.', opened: 'A seguir: {name}.', champion: 'As seguradoras pararam de atender o telefone.',
+    go: 'JÁ!', chain: '{n} seguidos', old: 'Aposentado!', w_air: 'no ar', w_back: 'de ré', w_side: 'de lado', wrecked: '{who}: perda total!', outNow: '{who} está fora da corrida', lapNow: 'Volta {n} de {of}', rebuilt: 'Reconstruído por {n} créditos', towed: 'Rebocado por {n} créditos', failing: 'O carro está falhando', seconds: { one: 'Falta {n} segundo', other: 'Faltam {n} segundos' },
+    lapOf: 'Volta {n}/{of}', placeOf: 'Posição {n}', crowdLeft: 'Pessoas {n}', foesLeft: 'Rivais {n}', tipReady: 'Prepare-se', tipMend: 'Segure {E} para consertar', tipTow: 'Presa? {T} chama o reboque', foesOn: { one: 'Resta {n} rival', other: 'Restam {n} rivais' }, crowdOn: { one: '{n} pessoa na rua', other: '{n} pessoas na rua' }, health: 'O carro está em {hp} por cento',
+    youWon: 'VOCÊ VENCEU', won: 'CAMPEÃ', timeUp: 'TEMPO ESGOTADO', writtenOff: 'PERDA TOTAL', o_laps: 'Você terminou na posição {n}.', o_rivals: 'Nenhum rival consegue mais dirigir.', o_streets: 'Não sobrou ninguém nas ruas.', o_time: 'O tempo acabou.', o_writeoff: 'Você não pôde pagar outra reconstrução.', runOver: 'Você atropelou {n} de {crowd} pessoas', scrapped: { one: '{n} carro destruído', other: '{n} carros destruídos' }, prize: 'Prêmio {n}. Agora você tem {all} créditos.', kept: { one: 'Agora você tem {n} crédito.', other: 'Agora você tem {n} créditos.' }, opened: 'A seguir: {name}.', champion: 'As seguradoras pararam de atender o telefone.',
     v_market: 'Dia de Feira', v_docks: 'Corrida das Docas', v_bridges: 'Duas Pontes', v_crescent: 'Aperto do Crescente', v_hospital: 'Rota do Hospital', v_eight: 'Oito Cruzado', v_parade: 'Desfile de Carnaval', v_final: 'O Último Sinistro', optBlood: 'Sangue', blood0: 'Vermelho', blood1: 'Verde', blood2: 'Nenhum',
     p_repair: 'Consertado', p_time: 'Mais 20 segundos', p_cash: '500 créditos', p_turbo: 'Turbo', p_spikes: 'Espinhos', p_slow: 'Mundo lento', p_magnet: 'Ímã de gente', p_heavy: 'Pesado como um tanque', p_shock: 'Campo elétrico', p_frozen: 'Multidão congelada', p_big: 'Gente grande', p_bouncy: 'Carro quicante', p_hops: 'Soluços', p_ice: 'Pneus de gelo', p_quick: 'Pés ligeiros',
     firm: 'Everlast Mutual', kFile: 'Abrir a pasta de sinistros, no início', fileKey: 'Pasta de sinistros {L}', fileOpen: 'Pasta de sinistros {L}: falta a sua decisão', formNo: 'Formulário {n} de {of}', putAway: 'Guardar {Space}', decideLater: 'Decidir depois {Esc}', signMoney: 'Aceitar o dinheiro', signStamp: 'Carimbar a Everlast',
@@ -313,11 +313,11 @@ const WORDS = {
   },
   es: {
     title: 'Write-Off', goal: 'Completa las vueltas, destroza a todos los rivales o vacía las calles. Cualquiera de las tres gana.', adult: 'Para adultos: violencia cómica y mucha sangre. Hay otros colores en las opciones.',
-    keysTitle: '{← →} elegir carrera · {?} todos los controles', earlier: '‹ Anterior', later: 'Siguiente ›', about: '{laps} vueltas, {people} personas en la calle, premio {prize}', purse: 'Tienes {n} créditos', full: 'máximo', tooDear: 'No hay créditos suficientes', toGarage: 'Garaje {B}', nextRace: 'Pulsa {Space} para la próxima carrera',
+    keysTitle: '{← →} elegir carrera · {?} todos los controles', earlier: '‹ Anterior', later: 'Siguiente ›', about: '{laps} vueltas, {people} personas en la calle, premio {prize}', purse: { one: 'Tienes {n} crédito', other: 'Tienes {n} créditos' }, full: 'máximo', tooDear: 'No hay créditos suficientes', toGarage: 'Garaje {B}', nextRace: 'Pulsa {Space} para la próxima carrera',
     kDrive: 'Acelerar, frenar, marcha atrás y girar', kHand: 'Freno de mano, para derrapar', kMend: 'Reparar el coche, por créditos', kTow: 'Que la grúa te devuelva a la calle', kView: 'Cambiar la cámara', g0: 'Fácil', g1: 'Normal', g2: 'Difícil', b_engine: 'Motor', b_armour: 'Blindaje', b_ram: 'Ariete',
-    go: '¡YA!', chain: '{n} seguidos', old: '¡Pensionista!', w_air: 'en el aire', w_back: 'marcha atrás', w_side: 'de lado', wrecked: '{who}: ¡siniestro total!', outNow: '{who} está fuera de la carrera', lapNow: 'Vuelta {n} de {of}', rebuilt: 'Reconstruido por {n} créditos', towed: 'Remolcado por {n} créditos', failing: 'El coche está fallando', seconds: 'Quedan {n} segundos',
-    lapOf: 'Vuelta {n}/{of}', placeOf: 'Puesto {n}', crowdLeft: 'Personas {n}', foesLeft: 'Rivales {n}', tipReady: 'Prepárate', tipMend: 'Mantén {E} para reparar', tipTow: '¿Atascada? {T} llama a la grúa', stands: 'Quedan {clock} segundos. Vuelta {lap} de {of}, puesto {place}. {foes} rivales, {crowd} personas. El coche está al {hp} por ciento.',
-    youWon: 'HAS GANADO', won: 'CAMPEONATO GANADO', timeUp: 'SIN TIEMPO', writtenOff: 'SINIESTRO TOTAL', o_laps: 'Has acabado en el puesto {n}.', o_rivals: 'Ningún rival puede seguir conduciendo.', o_streets: 'No queda nadie en las calles.', o_time: 'Se acabó el tiempo.', o_writeoff: 'No pudiste pagar otra reconstrucción.', tally: '{killed} de {crowd} personas atropelladas, {wrecks} coches destrozados.', prize: 'Premio {n}. Ahora tienes {all} créditos.', kept: 'Ahora tienes {all} créditos.', opened: 'Siguiente: {name}.', champion: 'Las aseguradoras ya no contestan al teléfono.',
+    go: '¡YA!', chain: '{n} seguidos', old: '¡Pensionista!', w_air: 'en el aire', w_back: 'marcha atrás', w_side: 'de lado', wrecked: '{who}: ¡siniestro total!', outNow: '{who} está fuera de la carrera', lapNow: 'Vuelta {n} de {of}', rebuilt: 'Reconstruido por {n} créditos', towed: 'Remolcado por {n} créditos', failing: 'El coche está fallando', seconds: { one: 'Queda {n} segundo', other: 'Quedan {n} segundos' },
+    lapOf: 'Vuelta {n}/{of}', placeOf: 'Puesto {n}', crowdLeft: 'Personas {n}', foesLeft: 'Rivales {n}', tipReady: 'Prepárate', tipMend: 'Mantén {E} para reparar', tipTow: '¿Atascada? {T} llama a la grúa', foesOn: { one: 'Queda {n} rival', other: 'Quedan {n} rivales' }, crowdOn: { one: '{n} persona en la calle', other: '{n} personas en la calle' }, health: 'El coche está al {hp} por ciento',
+    youWon: 'HAS GANADO', won: 'CAMPEONATO GANADO', timeUp: 'SIN TIEMPO', writtenOff: 'SINIESTRO TOTAL', o_laps: 'Has acabado en el puesto {n}.', o_rivals: 'Ningún rival puede seguir conduciendo.', o_streets: 'No queda nadie en las calles.', o_time: 'Se acabó el tiempo.', o_writeoff: 'No pudiste pagar otra reconstrucción.', runOver: 'Has atropellado a {n} de {crowd} personas', scrapped: { one: '{n} coche destrozado', other: '{n} coches destrozados' }, prize: 'Premio {n}. Ahora tienes {all} créditos.', kept: { one: 'Ahora tienes {n} crédito.', other: 'Ahora tienes {n} créditos.' }, opened: 'Siguiente: {name}.', champion: 'Las aseguradoras ya no contestan al teléfono.',
     v_market: 'Día de Mercado', v_docks: 'Carrera del Muelle', v_bridges: 'Dos Puentes', v_crescent: 'Apretón del Crescent', v_hospital: 'Ruta del Hospital', v_eight: 'Ocho Cruzado', v_parade: 'Desfile de Carnaval', v_final: 'El Último Parte', optBlood: 'Sangre', blood0: 'Roja', blood1: 'Verde', blood2: 'Ninguna',
     p_repair: 'Reparado', p_time: '20 segundos más', p_cash: '500 créditos', p_turbo: 'Turbo', p_spikes: 'Pinchos', p_slow: 'Mundo lento', p_magnet: 'Imán de gente', p_heavy: 'Pesado como un tanque', p_shock: 'Campo eléctrico', p_frozen: 'Gente congelada', p_big: 'Gente grande', p_bouncy: 'Coche saltarín', p_hops: 'Hipo', p_ice: 'Neumáticos de hielo', p_quick: 'Pies ligeros',
     firm: 'Everlast Mutual', kFile: 'Abrir la carpeta de siniestros, al inicio', fileKey: 'Carpeta de siniestros {L}', fileOpen: 'Carpeta de siniestros {L}: falta tu decisión', formNo: 'Formulario {n} de {of}', putAway: 'Guardar {Space}', decideLater: 'Decidir más tarde {Esc}', signMoney: 'Aceptar el dinero', signStamp: 'Sellar a Everlast',
@@ -342,11 +342,11 @@ const WORDS = {
   },
   fr: {
     title: 'Write-Off', goal: 'Finissez les tours, détruisez tous les rivaux ou videz les rues. Un seul des trois suffit pour gagner.', adult: 'Pour adultes : violence comique et beaucoup de sang. D’autres couleurs dans les options.',
-    keysTitle: '{← →} choisir une course · {?} toutes les commandes', earlier: '‹ Précédente', later: 'Suivante ›', about: '{laps} tours, {people} personnes dehors, prix {prize}', purse: 'Vous avez {n} crédits', full: 'au maximum', tooDear: 'Pas assez de crédits', toGarage: 'Garage {B}', nextRace: 'Appuyez sur {Space} pour la course suivante',
+    keysTitle: '{← →} choisir une course · {?} toutes les commandes', earlier: '‹ Précédente', later: 'Suivante ›', about: '{laps} tours, {people} personnes dehors, prix {prize}', purse: { one: 'Vous avez {n} crédit', other: 'Vous avez {n} crédits' }, full: 'au maximum', tooDear: 'Pas assez de crédits', toGarage: 'Garage {B}', nextRace: 'Appuyez sur {Space} pour la course suivante',
     kDrive: 'Accélérer, freiner, reculer et tourner', kHand: 'Frein à main, pour glisser', kMend: 'Réparer la voiture, contre des crédits', kTow: 'Se faire remorquer jusqu’à la rue', kView: 'Changer de vue', g0: 'Facile', g1: 'Normal', g2: 'Difficile', b_engine: 'Moteur', b_armour: 'Blindage', b_ram: 'Bélier',
-    go: 'PARTEZ !', chain: '{n} d’affilée', old: 'Retraité !', w_air: 'en l’air', w_back: 'en marche arrière', w_side: 'de côté', wrecked: '{who} : bon pour la casse !', outNow: '{who} est hors course', lapNow: 'Tour {n} sur {of}', rebuilt: 'Remise à neuf pour {n} crédits', towed: 'Remorquée pour {n} crédits', failing: 'La voiture lâche', seconds: 'Encore {n} secondes',
-    lapOf: 'Tour {n}/{of}', placeOf: 'Place {n}', crowdLeft: 'Passants {n}', foesLeft: 'Rivaux {n}', tipReady: 'Préparez-vous', tipMend: 'Maintenez {E} pour réparer', tipTow: 'Coincée ? {T} appelle la dépanneuse', stands: 'Encore {clock} secondes. Tour {lap} sur {of}, place {place}. {foes} rivaux, {crowd} passants. La voiture est à {hp} pour cent.',
-    youWon: 'VOUS GAGNEZ', won: 'CHAMPIONNAT GAGNÉ', timeUp: 'TEMPS ÉCOULÉ', writtenOff: 'BON POUR LA CASSE', o_laps: 'Vous finissez à la place {n}.', o_rivals: 'Plus aucun rival ne peut rouler.', o_streets: 'Il n’y a plus personne dans les rues.', o_time: 'Le temps est écoulé.', o_writeoff: 'Vous n’aviez pas de quoi payer une autre remise à neuf.', tally: '{killed} passants renversés sur {crowd}, {wrecks} voitures détruites.', prize: 'Prix {n}. Vous avez maintenant {all} crédits.', kept: 'Vous avez maintenant {all} crédits.', opened: 'Ensuite : {name}.', champion: 'Les assureurs ne répondent plus au téléphone.',
+    go: 'PARTEZ !', chain: '{n} d’affilée', old: 'Retraité !', w_air: 'en l’air', w_back: 'en marche arrière', w_side: 'de côté', wrecked: '{who} : bon pour la casse !', outNow: '{who} est hors course', lapNow: 'Tour {n} sur {of}', rebuilt: 'Remise à neuf pour {n} crédits', towed: 'Remorquée pour {n} crédits', failing: 'La voiture lâche', seconds: { one: 'Encore {n} seconde', other: 'Encore {n} secondes' },
+    lapOf: 'Tour {n}/{of}', placeOf: 'Place {n}', crowdLeft: 'Passants {n}', foesLeft: 'Rivaux {n}', tipReady: 'Préparez-vous', tipMend: 'Maintenez {E} pour réparer', tipTow: 'Coincée ? {T} appelle la dépanneuse', foesOn: { one: 'Encore {n} rival', other: 'Encore {n} rivaux' }, crowdOn: { one: '{n} passant dehors', other: '{n} passants dehors' }, health: 'La voiture est à {hp} pour cent',
+    youWon: 'VOUS GAGNEZ', won: 'CHAMPIONNAT GAGNÉ', timeUp: 'TEMPS ÉCOULÉ', writtenOff: 'BON POUR LA CASSE', o_laps: 'Vous finissez à la place {n}.', o_rivals: 'Plus aucun rival ne peut rouler.', o_streets: 'Il n’y a plus personne dans les rues.', o_time: 'Le temps est écoulé.', o_writeoff: 'Vous n’aviez pas de quoi payer une autre remise à neuf.', runOver: 'Vous avez renversé {n} des {crowd} passants', scrapped: { one: '{n} voiture détruite', other: '{n} voitures détruites' }, prize: 'Prix {n}. Vous avez maintenant {all} crédits.', kept: { one: 'Vous avez maintenant {n} crédit.', other: 'Vous avez maintenant {n} crédits.' }, opened: 'Ensuite : {name}.', champion: 'Les assureurs ne répondent plus au téléphone.',
     v_market: 'Jour de marché', v_docks: 'Course des docks', v_bridges: 'Les Deux Ponts', v_crescent: 'La Mêlée du croissant', v_hospital: 'Direction l’hôpital', v_eight: 'Le Huit croisé', v_parade: 'Défilé de carnaval', v_final: 'Le Dernier Sinistre', optBlood: 'Sang', blood0: 'Rouge', blood1: 'Vert', blood2: 'Aucun',
     p_repair: 'Réparée', p_time: '20 secondes de plus', p_cash: '500 crédits', p_turbo: 'Turbo', p_spikes: 'Pointes', p_slow: 'Monde au ralenti', p_magnet: 'Aimant à passants', p_heavy: 'Lourde comme un char', p_shock: 'Champ électrique', p_frozen: 'Foule gelée', p_big: 'Grandes personnes', p_bouncy: 'Voiture rebondissante', p_hops: 'Hoquet', p_ice: 'Pneus de glace', p_quick: 'Pieds légers',
     firm: 'Everlast Mutual', kFile: 'Ouvrir le classeur des sinistres, à l’accueil', fileKey: 'Classeur des sinistres {L}', fileOpen: 'Classeur des sinistres {L} : à vous de décider', formNo: 'Formulaire {n} sur {of}', putAway: 'Ranger {Space}', decideLater: 'Décider plus tard {Esc}', signMoney: 'Prendre l’argent', signStamp: 'Tamponner Everlast',
@@ -371,11 +371,11 @@ const WORDS = {
   },
   de: {
     title: 'Write-Off', goal: 'Fahr alle Runden, verschrotte jeden Gegner oder räum die Straßen leer. Eins davon genügt zum Sieg.', adult: 'Für Erwachsene: komische Gewalt und viel Blut. Andere Farben gibt es in den Optionen.',
-    keysTitle: '{← →} Rennen wählen · {?} alle Tasten', earlier: '‹ Früher', later: 'Später ›', about: '{laps} Runden, {people} Leute unterwegs, Preis {prize}', purse: 'Du hast {n} Credits', full: 'voll', tooDear: 'Nicht genug Credits', toGarage: 'Garage {B}', nextRace: 'Drück {Space} für das nächste Rennen',
+    keysTitle: '{← →} Rennen wählen · {?} alle Tasten', earlier: '‹ Früher', later: 'Später ›', about: '{laps} Runden, {people} Leute unterwegs, Preis {prize}', purse: { one: 'Du hast {n} Credit', other: 'Du hast {n} Credits' }, full: 'voll', tooDear: 'Nicht genug Credits', toGarage: 'Garage {B}', nextRace: 'Drück {Space} für das nächste Rennen',
     kDrive: 'Gas, Bremse, rückwärts und lenken', kHand: 'Handbremse, zum Rutschen', kMend: 'Das Auto reparieren, für Credits', kTow: 'Zurück auf die Straße schleppen lassen', kView: 'Ansicht wechseln', g0: 'Leicht', g1: 'Normal', g2: 'Schwer', b_engine: 'Motor', b_armour: 'Panzerung', b_ram: 'Rammbock',
-    go: 'LOS!', chain: '{n} hintereinander', old: 'Rentner!', w_air: 'in der Luft', w_back: 'rückwärts', w_side: 'seitwärts', wrecked: '{who}: Totalschaden!', outNow: '{who} ist aus dem Rennen', lapNow: 'Runde {n} von {of}', rebuilt: 'Neu aufgebaut für {n} Credits', towed: 'Abgeschleppt für {n} Credits', failing: 'Das Auto macht schlapp', seconds: 'Noch {n} Sekunden',
-    lapOf: 'Runde {n}/{of}', placeOf: 'Platz {n}', crowdLeft: 'Leute {n}', foesLeft: 'Gegner {n}', tipReady: 'Mach dich bereit', tipMend: '{E} halten zum Reparieren', tipTow: 'Festgefahren? {T} ruft den Abschlepper', stands: 'Noch {clock} Sekunden. Runde {lap} von {of}, Platz {place}. {foes} Gegner, {crowd} Leute. Das Auto ist bei {hp} Prozent.',
-    youWon: 'GEWONNEN', won: 'MEISTERSCHAFT GEWONNEN', timeUp: 'ZEIT ABGELAUFEN', writtenOff: 'TOTALSCHADEN', o_laps: 'Du bist auf Platz {n} im Ziel.', o_rivals: 'Kein Gegner kann mehr fahren.', o_streets: 'Niemand ist mehr auf der Straße.', o_time: 'Die Zeit ist um.', o_writeoff: 'Für einen neuen Aufbau fehlte dir das Geld.', tally: '{killed} von {crowd} Leuten überfahren, {wrecks} Autos verschrottet.', prize: 'Preis {n}. Du hast jetzt {all} Credits.', kept: 'Du hast jetzt {all} Credits.', opened: 'Als Nächstes: {name}.', champion: 'Die Versicherungen gehen nicht mehr ans Telefon.',
+    go: 'LOS!', chain: '{n} hintereinander', old: 'Rentner!', w_air: 'in der Luft', w_back: 'rückwärts', w_side: 'seitwärts', wrecked: '{who}: Totalschaden!', outNow: '{who} ist aus dem Rennen', lapNow: 'Runde {n} von {of}', rebuilt: 'Neu aufgebaut für {n} Credits', towed: 'Abgeschleppt für {n} Credits', failing: 'Das Auto macht schlapp', seconds: { one: 'Noch {n} Sekunde', other: 'Noch {n} Sekunden' },
+    lapOf: 'Runde {n}/{of}', placeOf: 'Platz {n}', crowdLeft: 'Leute {n}', foesLeft: 'Gegner {n}', tipReady: 'Mach dich bereit', tipMend: '{E} halten zum Reparieren', tipTow: 'Festgefahren? {T} ruft den Abschlepper', foesOn: { one: 'Noch {n} Gegner', other: 'Noch {n} Gegner' }, crowdOn: { one: '{n} Mensch auf der Straße', other: '{n} Leute auf der Straße' }, health: 'Das Auto ist bei {hp} Prozent',
+    youWon: 'GEWONNEN', won: 'MEISTERSCHAFT GEWONNEN', timeUp: 'ZEIT ABGELAUFEN', writtenOff: 'TOTALSCHADEN', o_laps: 'Du bist auf Platz {n} im Ziel.', o_rivals: 'Kein Gegner kann mehr fahren.', o_streets: 'Niemand ist mehr auf der Straße.', o_time: 'Die Zeit ist um.', o_writeoff: 'Für einen neuen Aufbau fehlte dir das Geld.', runOver: 'Du hast {n} von {crowd} Leuten überfahren', scrapped: { one: '{n} Auto verschrottet', other: '{n} Autos verschrottet' }, prize: 'Preis {n}. Du hast jetzt {all} Credits.', kept: { one: 'Du hast jetzt {n} Credit.', other: 'Du hast jetzt {n} Credits.' }, opened: 'Als Nächstes: {name}.', champion: 'Die Versicherungen gehen nicht mehr ans Telefon.',
     v_market: 'Markttag', v_docks: 'Hafenhatz', v_bridges: 'Zwei Brücken', v_crescent: 'Gedränge am Crescent', v_hospital: 'Fahrt zum Krankenhaus', v_eight: 'Gekreuzte Acht', v_parade: 'Karnevalsumzug', v_final: 'Der letzte Schadensfall', optBlood: 'Blut', blood0: 'Rot', blood1: 'Grün', blood2: 'Keins',
     p_repair: 'Repariert', p_time: '20 Sekunden mehr', p_cash: '500 Credits', p_turbo: 'Turbo', p_spikes: 'Stacheln', p_slow: 'Langsame Welt', p_magnet: 'Menschenmagnet', p_heavy: 'Schwer wie ein Panzer', p_shock: 'Stromfeld', p_frozen: 'Eingefrorene Leute', p_big: 'Große Leute', p_bouncy: 'Gummiauto', p_hops: 'Schluckauf', p_ice: 'Reifen aus Eis', p_quick: 'Flinke Füße',
     firm: 'Everlast Mutual', kFile: 'Die Schadensakte öffnen, am Anfang', fileKey: 'Schadensakte {L}', fileOpen: 'Schadensakte {L}: Entscheidung offen', formNo: 'Formular {n} von {of}', putAway: 'Weglegen {Space}', decideLater: 'Später entscheiden {Esc}', signMoney: 'Das Geld nehmen', signStamp: 'Everlast abstempeln',
@@ -400,11 +400,11 @@ const WORDS = {
   },
   zh: {
     title: 'Write-Off', goal: '跑完全部圈数，撞毁所有对手，或者清空街道。做到任何一项就算赢。', adult: '仅限成人：搞笑暴力，血很多。选项里可以换颜色。',
-    keysTitle: '{← →} 选择比赛 · {?} 全部操作', earlier: '‹ 上一个', later: '下一个 ›', about: '{laps} 圈，街上有 {people} 人，奖金 {prize}', purse: '你有 {n} 信用点', full: '已满', tooDear: '信用点不足', toGarage: '车库 {B}', nextRace: '按 {Space} 开始下一场比赛',
+    keysTitle: '{← →} 选择比赛 · {?} 全部操作', earlier: '‹ 上一个', later: '下一个 ›', about: '{laps} 圈，街上有 {people} 人，奖金 {prize}', purse: { other: '你有 {n} 信用点' }, full: '已满', tooDear: '信用点不足', toGarage: '车库 {B}', nextRace: '按 {Space} 开始下一场比赛',
     kDrive: '加速、刹车、倒车和转向', kHand: '手刹，用来漂移', kMend: '花信用点修车', kTow: '叫拖车拖回街上', kView: '切换视角', g0: '简单', g1: '普通', g2: '困难', b_engine: '引擎', b_armour: '装甲', b_ram: '防撞杠',
-    go: '出发！', chain: '{n} 连撞', old: '退休人士！', w_air: '腾空', w_back: '倒车', w_side: '侧滑', wrecked: '{who} 报废了！', outNow: '{who} 退出比赛', lapNow: '第 {n} 圈，共 {of} 圈', rebuilt: '整车重修，花费 {n} 信用点', towed: '拖车费 {n} 信用点', failing: '车快不行了', seconds: '还剩 {n} 秒',
-    lapOf: '圈数 {n}/{of}', placeOf: '第 {n} 名', crowdLeft: '行人 {n}', foesLeft: '对手 {n}', tipReady: '准备', tipMend: '按住 {E} 修车', tipTow: '卡住了？按 {T} 叫拖车', stands: '还剩 {clock} 秒。第 {lap} 圈，共 {of} 圈，第 {place} 名。对手 {foes} 个，行人 {crowd} 个。车况 {hp}%。',
-    youWon: '胜利', won: '总冠军', timeUp: '时间到', writtenOff: '报废', o_laps: '你以第 {n} 名完赛。', o_rivals: '对手的车全都开不动了。', o_streets: '街上一个人都没有了。', o_time: '时间用完了。', o_writeoff: '你付不起再次重修的钱。', tally: '撞倒 {killed} 人（共 {crowd} 人），撞毁 {wrecks} 辆车。', prize: '奖金 {n}。你现在有 {all} 信用点。', kept: '你现在有 {all} 信用点。', opened: '下一场：{name}。', champion: '保险公司已经不接电话了。',
+    go: '出发！', chain: '{n} 连撞', old: '退休人士！', w_air: '腾空', w_back: '倒车', w_side: '侧滑', wrecked: '{who} 报废了！', outNow: '{who} 退出比赛', lapNow: '第 {n} 圈，共 {of} 圈', rebuilt: '整车重修，花费 {n} 信用点', towed: '拖车费 {n} 信用点', failing: '车快不行了', seconds: { other: '还剩 {n} 秒' },
+    lapOf: '圈数 {n}/{of}', placeOf: '第 {n} 名', crowdLeft: '行人 {n}', foesLeft: '对手 {n}', tipReady: '准备', tipMend: '按住 {E} 修车', tipTow: '卡住了？按 {T} 叫拖车', foesOn: { other: '还剩 {n} 个对手' }, crowdOn: { other: '街上还有 {n} 人' }, health: '车况 {hp}%',
+    youWon: '胜利', won: '总冠军', timeUp: '时间到', writtenOff: '报废', o_laps: '你以第 {n} 名完赛。', o_rivals: '对手的车全都开不动了。', o_streets: '街上一个人都没有了。', o_time: '时间用完了。', o_writeoff: '你付不起再次重修的钱。', runOver: '撞倒 {n} 人（共 {crowd} 人）', scrapped: { other: '撞毁 {n} 辆车' }, prize: '奖金 {n}。你现在有 {all} 信用点。', kept: { other: '你现在有 {n} 信用点。' }, opened: '下一场：{name}。', champion: '保险公司已经不接电话了。',
     v_market: '集市日', v_docks: '码头狂飙', v_bridges: '双桥', v_crescent: '新月街大乱斗', v_hospital: '医院专线', v_eight: '交叉八字', v_parade: '狂欢节游行', v_final: '最后一单理赔', optBlood: '血的颜色', blood0: '红色', blood1: '绿色', blood2: '无',
     p_repair: '修好了', p_time: '加时 20 秒', p_cash: '500 信用点', p_turbo: '涡轮增压', p_spikes: '尖刺', p_slow: '慢动作世界', p_magnet: '人群磁铁', p_heavy: '重如坦克', p_shock: '电击场', p_frozen: '人群定身', p_big: '巨型行人', p_bouncy: '弹弹车', p_hops: '打嗝', p_ice: '冰做的轮胎', p_quick: '行人飞毛腿',
     firm: '长久互助保险公司', kFile: '打开理赔档案（标题画面）', fileKey: '理赔档案 {L}', fileOpen: '理赔档案 {L}：等你决定', formNo: '第 {n} 张，共 {of} 张', putAway: '收起 {Space}', decideLater: '以后再说 {Esc}', signMoney: '拿钱走人', signStamp: '给公司盖章',
@@ -716,7 +716,7 @@ const put_ = (id, text) => { if ($(id).textContent !== text) $(id).textContent =
     :focus-visible, .by-pad .screen :is(button, select, input, textarea, a):focus { outline: 3px solid var(--bright); outline-offset: 2px; } button.plain { background: none; border: none; padding: 4px 10px; font-size: 18px; } .away { position: fixed; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     #options .row { align-items: center; justify-content: flex-start; margin: 10px 0; padding-left: calc(7.5em + 18px); } #options .row > span { width: 7.5em; margin-left: calc(-7.5em - 18px); text-align: right; margin-inline-end: 8px; } #log { width: min(80vw, 860px); height: 34vh; font: 13px monospace; background: var(--background); color: var(--text); pointer-events: auto; }
     /* Chinese may break after any letter: short labels stay whole, and no line is left with one letter. */
-    button:lang(zh) { font-family: ${_face(true)}; } :is(h1, h2, button, td.key, .row > span, #hud > span):lang(zh) { word-break: keep-all; overflow-wrap: break-word; } :is(p, td):lang(zh) { text-wrap: pretty; }
+    button:lang(zh) { font-family: ${_face(true)}; } :where(h1, h2, button, td.key, .row > span, #hud > span):lang(zh) { word-break: keep-all; overflow-wrap: break-word; } :where(p, td):lang(zh) { text-wrap: pretty; }
     @media (max-height: 640px) { .screen > div { padding: 12px 24px; } .screen h1 { font-size: 34px; margin-bottom: 4px; } .screen p, button { font-size: 15px; } .row { margin: 5px 0 !important; } }
     @media (max-height: 420px) { .screen > div { padding: 6px 16px; max-width: 97vw; } .screen h1 { font-size: 26px; margin: 0 !important; } .screen p, button, button.plain, #help table { font-size: 13px; } .screen p { margin: 2px 0 !important; } button { padding: 3px 10px; } button.plain { padding: 1px 8px; } .row { margin: 4px 0 !important; gap: 6px; } #options .row { gap: 6px 10px; font-size: 13px; } #help table { margin: 2px auto; border-spacing: 14px 1px; } }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }`; document.head.append(style);
@@ -1087,7 +1087,7 @@ const GRADES = [{ pace: 0.82, spite: 0.12, clock: 1.4 }, { pace: 0.97, spite: 0.
 const PARTS = ['engine', 'armour', 'ram'];                           // what can be bought, each up to TOP times
 const TOP = 4;
 
-const tell_ = (r, what, more) => r.events.push({ what, ...more }), gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), turned = a => Math.atan2(Math.sin(a), Math.cos(a));
+const tell_ = (r, what, more) => r.events.push({ what, ...more }), gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), within = (a, b, far) => gap(a, b) < far, turned = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 // A lap: the corners of a track, as [across, down] in streets, joined through the streets.
 function lap(city, corners) {
@@ -1102,31 +1102,30 @@ function newRace(event, own, grade, seed) {
   // The grid: two by two, you at the back.
   const grid = [...event.rivals, null];
   grid.forEach((who, k) => {
-    const back = 8 + (grid.length - 1 - k >> 1) * 0 + k * 4, side = k % 2 ? 1.9 : -1.9, car = newCar(who ? who.kind : 'coupe', a.x + cos * (32 - back) - sin * side, a.z + sin * (32 - back) + cos * side, dir);
+    const on = 24 - k * 4, side = k % 2 ? 1.9 : -1.9, car = newCar(who ? who.kind : 'coupe', a.x + cos * on - sin * side, a.z + sin * on + cos * side, dir);
     Object.assign(car, { name: who?.name ?? null, spite: who?.spite ?? 0, y: 0, vy: 0, next: 1, laps: 0, done: 0, stuck: 0, back: 0, mood: 0, prey: false, home: null, dents: [0, 0, 0, 0] });
     if (who) { const k = CARS[who.kind], s = event.skill; car.tune = { ...k, push: k.push * s, top: k.top * (1 + (s - 1) * 0.6), grip: k.grip * s, hp: k.hp * s }; car.hp = car.tune.hp; r.cars.push(car); } else { r.me = car; r.cars.unshift(car); }
   });
   dress(r); retune(r); r.me.hp = spec(r.me).hp;
-  for (let k = 0; k < event.people * 3 && r.people.length < event.people; k++) {
+  while (r.people.length < event.people) {
     // Two in three stand near the track, the others anywhere.
     const n = roll(3) ? path[roll(path.length)] : roll(city.xs.length * city.ys.length), c = crossing(city, n), at = doorstep(city, c.x, c.z, 6, 46, roll);
-    if (at && gap(at, r.me) > 25) r.people.push(newPerson(at.x + roll(20) / 10 - 1, at.z + roll(20) / 10 - 1, roll(4), roll(4) * Math.PI / 2));
+    if (at && !within(at, r.me, 25)) r.people.push(newPerson(at.x + roll(20) / 10 - 1, at.z + roll(20) / 10 - 1, roll(4), roll(4) * Math.PI / 2));
   }
   r.crowd = r.people.length; return r;
 }
 // Lamps, bins, stalls and the rest along the pavements; ramps and barrels in the streets.
 function dress(r) {
-  const { city, roll } = r, kinds = ['lamp', 'lamp', 'bin', 'bin', 'stall', 'booth', 'petrol'], across = city.xs.length;
-  for (let n = 0; n < across * city.ys.length; n++) for (const [dx, dz, m] of [[1, 0, n + 1], [0, 1, n + across]]) {
-    if (dx && n % across === across - 1 || m >= across * city.ys.length) continue;
-    const a = crossing(city, n), b = crossing(city, m), long = Math.abs(b.x - a.x) + Math.abs(b.z - a.z), mid = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
-    if (tileAt(city, mid.x, mid.z) !== 1) continue;                          // no street here: the river
-    for (let d = 10; d < long - 8; d += 9) for (const s of [-1, 1]) {
-      const x = a.x + dx * d - dz * s * 5.4, z = a.z + dz * d + dx * s * 5.4;
+  const { city, roll } = r, kinds = ['lamp', 'lamp', 'bin', 'bin', 'stall', 'booth', 'petrol'];
+  for (const n of Array(city.xs.length * city.ys.length).keys()) for (const way of [0, 1]) {
+    const m = onward(city, n, way), [dx, dz] = WAYS[way]; if (m < 0) continue;     // no street here: the river, or the edge
+    const a = crossing(city, n), b = crossing(city, m), long = b.x - a.x + b.z - a.z, mid = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
+    for (let d = 10; d < long - 8; d += 9) for (const s of [-5.4, 5.4]) {
+      const x = a.x + dx * d - dz * s, z = a.z + dz * d + dx * s;
       if (roll(5) < 3 && tileAt(city, x, z) === PAVEMENT) r.things.push({ what: kinds[roll(kinds.length)], x, z, turn: roll(628) / 100, down: false });
     }
     const luck = roll(10), side = roll(2) ? 2 : -2;
-    if (luck < 3 && long > 34) r.ramps.push({ x: mid.x - dz * side, z: mid.z + dx * side, angle: dx ? 0 : Math.PI / 2 });
+    if (luck < 3 && long > 32) r.ramps.push({ x: mid.x - dz * side, z: mid.z + dx * side, angle: dx ? 0 : Math.PI / 2 });
     if (luck > 2) r.barrels.push({ x: mid.x + dx * 7 - dz * side, z: mid.z + dz * 7 + dx * side, what: Object.keys(PERKS)[roll(Object.keys(PERKS).length)], back: 0 });
   }
 }
@@ -1135,7 +1134,7 @@ function retune(r) {
   const base = CARS.coupe, { engine, armour, ram } = r.parts, p = r.perks;
   r.me.tune = { ...base, push: (base.push + engine * 1.6) * (p.turbo ? 1.7 : 1), top: (base.top + engine * 1.8) * (p.turbo ? 1.35 : 1), hp: base.hp + armour * 30, grip: base.grip * (p.ice ? 0.14 : 1) + engine * 0.2, heavy: (base.heavy + armour * 0.12 + ram * 0.1) * (p.heavy ? 4 : 1), ram: (1 + ram * 0.35) * (p.spikes ? 3 : 1), bounce: p.bouncy ? 2.3 : 1.25 };
 }
-const ram = car => car.tune?.ram ?? 1;
+const ram = car => car.tune.ram ?? 1;
 // Credits for you, and seconds on the clock.
 function earn(r, pay, seconds, at, more) { r.credits += pay; r.clock += seconds; tell_(r, 'pay', { pay, seconds, x: at.x, z: at.z, ...more }); }
 
@@ -1148,43 +1147,43 @@ function style(car) {
 }
 const WORTH = { air: 3, back: 2, side: 1.5 };
 function fell(r, p, car, how) {
-  const at = { x: p.x, z: p.z };
+  const at = { x: p.x, z: p.z }, push = how === 'car' ? car : { vx: 0, vz: 0 };
   r.people.splice(r.people.indexOf(p), 1); r.blood.push({ ...at, at: r.time }); if (r.blood.length > 90) r.blood.shift();
   for (const q of r.people) if (Math.abs(q.x - p.x) < 14 && Math.abs(q.z - p.z) < 14) scare(q, p.x, p.z, 4);
   const mine = car === r.me;
-  tell_(r, 'fell', { ...at, look: p.look, angle: p.angle, vx: how === 'car' ? car.vx : 0, vz: how === 'car' ? car.vz : 0, how, mine });
+  tell_(r, 'fell', { ...at, look: p.look, angle: p.angle, vx: push.vx, vz: push.vz, how, mine });
   if (!mine) return;
-  r.killed++; r.chain = r.chained > 0 ? Math.min(r.chain + 1, 10) : 1; r.chained = CHAIN;
+  r.killed++; r.chain = Math.min(r.chain + 1, 10); r.chained = CHAIN;
   const ways = how === 'car' ? style(car) : [], pay = Math.round(FARES[p.look] * r.chain * ways.reduce((k, w) => k * WORTH[w], 1));
   earn(r, pay, p.look === 3 ? 3 : 1.5, at, { chain: r.chain, ways, old: p.look === 3 });
 }
 // Takes health off a car, from a direction, by someone. A rival with none left is out of the race; you may be rebuilt, for money.
 function damage(r, car, much, from, by) {
   if (car !== r.me && by !== r.me) much *= 0.25;                            // rivals are kinder to each other
-  if (much <= 0 || car.wreck) return;
+  if (car.wreck) return;
   car.hp = Math.max(0, car.hp - much);
   const side = Math.round((turned(from - car.angle) + 2 * Math.PI) / (Math.PI / 2)) % 4; car.dents[side] = Math.min(1, car.dents[side] + much / 45);
   if (car.hp) return;
   if (car === r.me) {
-    tell_(r, 'rebuilt', { x: car.x, z: car.z, paid: r.credits >= REBUILD });
-    if (r.credits < REBUILD) { car.wreck = true; end(r, false, 'writeoff'); return; }
+    const paid = r.credits >= REBUILD; tell_(r, 'rebuilt', { x: car.x, z: car.z, paid });
+    if (!paid) { car.wreck = true; end(r, false, 'writeoff'); return; }
     r.credits -= REBUILD; car.hp = spec(car).hp; car.dents = [0, 0, 0, 0]; return;
   }
   car.wreck = true; r.wrecks++; tell_(r, 'wreck', { x: car.x, z: car.z, name: car.name, mine: by === r.me });
-  if (by === r.me) earn(r, 1500, 25, car, { name: car.name });
+  if (by === r.me) earn(r, 1500, 25, car);
 }
 function blast(r, x, z, by) {
-  tell_(r, 'blast', { x, z });
-  for (const p of [...r.people]) if (gap(p, { x, z }) < 7) fell(r, p, by, 'blast');
-  for (const c of r.cars) { const d = gap(c, { x, z }); if (d < 9) { const a = Math.atan2(c.z - z, c.x - x), k = 1 - d / 9; c.vx += Math.cos(a) * 9 * k; c.vz += Math.sin(a) * 9 * k; c.vy = Math.max(c.vy, 6 * k); c.y = Math.max(c.y, 0.01); damage(r, c, 22 * k, a + Math.PI, by); } }
+  const at = { x, z }; tell_(r, 'blast', at);
+  for (const p of [...r.people]) if (within(p, at, 7)) fell(r, p, by, 'blast');
+  for (const c of r.cars) if (within(c, at, 9)) { const a = Math.atan2(c.z - z, c.x - x), k = 1 - gap(c, at) / 9; c.vx += Math.cos(a) * 9 * k; c.vz += Math.sin(a) * 9 * k; c.vy = Math.max(c.vy, 6 * k); c.y = Math.max(c.y, 0.01); damage(r, c, 22 * k, Math.atan2(z - c.z, x - c.x), by); }
 }
 function end(r, won, how) { if (r.over) return; r.over = { won, how, place: standing(r) }; tell_(r, 'over', r.over); }
 
 // How far a car has come: laps, then gates, then metres.
 function progress(r, car) { const c = crossing(r.city, r.path[car.next]); return car.done * 1000 - gap(car, c); }
-function standing(r) { const mine = progress(r, r.me); return 1 + r.cars.filter(c => c !== r.me && !c.wreck && progress(r, c) > mine).length; }
+function standing(r) { const mine = progress(r, r.me); return 1 + r.cars.filter(c => !c.wreck && progress(r, c) > mine).length; }
 function gates(r, car) {
-  if (gap(car, crossing(r.city, r.path[car.next])) > 9) return;
+  if (!within(car, crossing(r.city, r.path[car.next]), 9)) return;
   car.done++; car.next = (car.next + 1) % r.path.length;
   if (car === r.me) { r.clock += 1; tell_(r, 'gate', {}); }
   if (car.next !== 1) return;
@@ -1206,22 +1205,22 @@ function tow(r, car) {
 function rival(r, car, dt) {
   const { roll, me } = r, g = GRADES[r.grade], v = speedOf(car);
   car.mood -= dt;
-  if (car.mood <= 0) { car.mood = 6 + roll(60) / 10; car.prey = gap(car, me) < 70 && roll(100) < 100 * Math.min(0.9, g.spite * car.spite); }
+  if (car.mood <= 0) { car.mood = 6 + roll(60) / 10; car.prey = within(car, me, 70) && roll(100) < 100 * Math.min(0.9, g.spite * car.spite); }
   // Stuck against something: back out for a moment, and if that doesn't help, be towed.
   car.stuck = v < 1.2 && car.back <= 0 ? car.stuck + dt : Math.max(0, car.stuck - dt * 0.4);
   if (car.stuck > 1.2) { car.back = 1.3; car.stuck = 0; car.tries = (car.tries ?? 0) + 1; if (car.tries > 1) { car.tries = 0; tow(r, car); } }
   if (v > 9) car.tries = 0;
   if (car.back > 0) { car.back -= dt; return { gas: -1, steer: car.next % 2 ? 1 : -1 }; }
   let to, pace = spec(car).top * g.pace;
-  if (car.prey && gap(car, me) < 45) to = { x: me.x + me.vx * 0.4, z: me.z + me.vz * 0.4 };
+  if (car.prey && within(car, me, 45)) to = { x: me.x + me.vx * 0.4, z: me.z + me.vz * 0.4 };
   else {
     // Along the street towards the next gate, looking past it when it is close.
-    const a = crossing(r.city, r.path[(car.next + r.path.length - 1) % r.path.length]), b = crossing(r.city, r.path[car.next]), c = crossing(r.city, r.path[(car.next + 1) % r.path.length]), d = gap(car, b), dx = Math.sign(Math.round(b.x - a.x)), dz = Math.sign(Math.round(b.z - a.z)), bend = Math.abs(turned(Math.atan2(c.z - b.z, c.x - b.x) - Math.atan2(b.z - a.z, b.x - a.x))) > 0.3;
+    const a = crossing(r.city, r.path[(car.next + r.path.length - 1) % r.path.length]), b = crossing(r.city, r.path[car.next]), c = crossing(r.city, r.path[(car.next + 1) % r.path.length]), d = gap(car, b), dx = Math.sign(b.x - a.x), dz = Math.sign(b.z - a.z), bend = (c.x - b.x) * dx + (c.z - b.z) * dz <= 0;     // the track doesn't go straight on there
     // Far off the track: it works out a way back once, and follows that street by street.
-    if (!car.home && gap(car, a) > gap(a, b) + 14) car.home = route(r.city, nearestCrossing(r.city, car.x, car.z), r.path[car.next]);
-    if (car.home && gap(car, crossing(r.city, car.home[0])) < 9) { car.home.shift(); if (!car.home.length) car.home = null; }
+    if (!car.home && !within(car, a, gap(a, b) + 14)) car.home = route(r.city, nearestCrossing(r.city, car.x, car.z), r.path[car.next]);
+    if (car.home && within(car, crossing(r.city, car.home[0]), 9)) { car.home.shift(); if (!car.home.length) car.home = null; }
     if (car.home) { to = crossing(r.city, car.home[0]); pace = Math.min(pace, 14); }
-    else { const look = 9 + v * 0.45; to = dx ? { x: d < look ? b.x : car.x + dx * look, z: b.z } : { x: b.x, z: d < look ? b.z : car.z + dz * look }; }
+    else { const look = 9 + v * 0.45; if (within(car, b, look)) to = b; else to = dx ? { x: car.x + dx * look, z: b.z } : { x: b.x, z: car.z + dz * look }; }
     if (bend) pace = Math.min(pace, 11 + Math.max(0, d - 8) * 0.55);
   }
   const off = turned(Math.atan2(to.z - car.z, to.x - car.x) - car.angle);
@@ -1231,16 +1230,16 @@ function rival(r, car, dt) {
 
 function move(r, car, input, dt) {
   const was = { x: car.x, z: car.z };
-  if (car.y > 0 || car.vy > 0) {                                            // in the air: it only flies on, and turns a little
+  if (car.y > 0) {                                            // in the air: it only flies on, and turns a little
     car.vy -= FALL * dt; car.y += car.vy * dt; car.angle += (car.spin + (input.steer ?? 0) * 0.5) * dt; car.x += car.vx * dt; car.z += car.vz * dt;
     if (car.y <= 0) { const hard = -car.vy; car.y = 0; car.vy = 0; if (hard > 3) tell_(r, 'land', { x: car.x, z: car.z, hard, mine: car === r.me }); }
   } else {
-    const k = spec(car), weak = 0.6 + 0.4 * car.hp / k.hp;                    // a battered car pulls less
-    drive(car, { ...input, gas: (input.gas ?? 0) * (input.gas > 0 ? weak : 1) }, dt);
+    const k = spec(car), weak = 0.6 + 0.4 * car.hp / k.hp, gas = input.gas ?? 0;
+    drive(car, { ...input, gas: Math.min(gas, gas * weak) }, dt);           // a battered car pulls less, but brakes as well as ever
     for (const p of r.ramps) { const dx = car.x - p.x, dz = car.z - p.z, along = dx * Math.cos(p.angle) + dz * Math.sin(p.angle), side = dz * Math.cos(p.angle) - dx * Math.sin(p.angle), v = car.vx * Math.cos(p.angle) + car.vz * Math.sin(p.angle); if (Math.abs(along) < 2 && Math.abs(side) < 1.9 && Math.abs(v) > 7) { car.vy = 2 + Math.abs(v) * 0.24; car.y = 0.05; tell_(r, 'jump', { x: car.x, z: car.z, mine: car === r.me }); break; } }
   }
   const hard = hitWalls(r.city, car);
-  if (hard > 4) { tell_(r, 'crash', { x: car.x, z: car.z, hard, mine: car === r.me }); damage(r, car, harm(hard) * 0.35, Math.atan2(was.z - car.z, was.x - car.x) + Math.PI, null); }
+  if (hard > 4) { tell_(r, 'crash', { x: car.x, z: car.z, hard, mine: car === r.me }); damage(r, car, harm(hard) * 0.35, Math.atan2(car.z - was.z, car.x - was.x), null); }
 }
 
 // input: { gas, steer, hand, mend }.
@@ -1252,15 +1251,16 @@ function tick(r, input, dt) {
   retune(r); const p_ = r.perks, slow = p_.slow ? 0.35 : 1;
   if (input.mend && r.credits > 0 && me.hp < me.tune.hp) { const much = Math.min(35 * dt, me.tune.hp - me.hp, r.credits / MEND); me.hp += much; r.credits = Math.max(0, r.credits - much * MEND); me.dents = me.dents.map(d => Math.max(0, d - dt * 0.8)); }
   if (p_.hops && !me.y && roll(45) === 0) { me.vy = 4 + roll(4); me.y = 0.01; }
-  for (const car of r.cars) { const d = car === me ? dt : dt * slow; move(r, car, car.wreck ? {} : car === me ? input : rival(r, car, d), d); if (!car.wreck) gates(r, car); }
+  for (const car of r.cars) { const d = car === me ? dt : dt * slow; move(r, car, car.wreck ? {} : car === me ? input : rival(r, car, d), d); gates(r, car); }
   // Cars against cars: whoever drives into the other hurts it more than itself.
-  for (let i = 0; i < r.cars.length; i++) for (let j = i + 1; j < r.cars.length; j++) {
-    const a = r.cars[i], b = r.cars[j]; if (Math.abs(a.y - b.y) > 1.2) continue;
-    const to = Math.atan2(b.z - a.z, b.x - a.x), va = a.vx * Math.cos(to) + a.vz * Math.sin(to), vb = -(b.vx * Math.cos(to) + b.vz * Math.sin(to)), hard = collide(a, b); if (hard < 3) continue;
-    const base = harm(hard + 2) * 0.45, ratio = Math.min(2, Math.max(0.5, spec(a).heavy / spec(b).heavy)), first = va >= vb, toB = base * ram(a) * ratio * (first ? 1 : 0.45), toA = base * ram(b) / ratio * (first ? 0.45 : 1);
-    tell_(r, 'crash', { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, hard, mine: a === me || b === me });
+  for (const [i, a] of r.cars.entries()) for (const b of r.cars.slice(i + 1)) {
+    if (Math.abs(a.y - b.y) > 1.2) continue;
+    const to = Math.atan2(b.z - a.z, b.x - a.x), back = Math.atan2(a.z - b.z, a.x - b.x), va = a.vx * Math.cos(to) + a.vz * Math.sin(to), vb = -(b.vx * Math.cos(to) + b.vz * Math.sin(to)), hard = collide(a, b); if (hard < 3) continue;
+    const base = harm(hard + 2) * 0.45, ratio = Math.min(2, Math.max(0.5, spec(a).heavy / spec(b).heavy)), first = va >= vb, toB = base * ram(a) * ratio * (first ? 1 : 0.45), toA = base / ratio * (first ? 0.45 : 1);     // you are always `a`, and only you have a ram
+    tell_(r, 'crash', { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, hard, mine: a === me });
+    // Stryker disable next-line EqualityOperator: a measured harm is never exactly 2
     if (a === me && !b.wreck && toB > 2) earn(r, Math.round(toB * 4), Math.min(2, toB / 15), b, { hit: true });
-    damage(r, a, toA, to, b); damage(r, b, toB, to + Math.PI, a);
+    damage(r, a, toA, to, b); damage(r, b, toB, back, a);
   }
   // People: they walk, jump aside, and don't always make it.
   for (const p of [...r.people]) {
@@ -1276,7 +1276,7 @@ function tick(r, input, dt) {
     }
   }
   for (const t of r.things) if (!t.down) for (const c of r.cars) {
-    if (Math.abs(c.x - t.x) > 5 || Math.abs(c.z - t.z) > 5 || c.y > 1.5) continue;
+    if (c.y > 1.5) continue;
     const kind = THINGS[t.what], v = struck(c, { x: t.x, z: t.z }); if (v < 2.5) continue;
     t.down = true; const k = Math.max(0.4, 1 - kind.tough / spec(c).heavy * 0.09); c.vx *= k; c.vz *= k; tell_(r, 'broke', { thing: t.what, x: t.x, z: t.z, vx: c.vx, vz: c.vz, mine: c === me });
     if (c === me) earn(r, kind.pay, 0.5, t, {}); if (t.what === 'petrol') blast(r, t.x, t.z, c); break;
@@ -1340,7 +1340,7 @@ const entry = career => { const event = EVENTS[career.at]; return { ...event, ri
 function settle(career, race) {
   const { won, how, place } = race.over, event = EVENTS[career.at], made = race.credits - career.credits;
   const prize = won ? Math.round(event.prize * (how === 'laps' ? [1, 0.7, 0.5, 0.35, 0.25, 0.2][place - 1] : 1.5)) : 0, before = career.credits;
-  career.credits = Math.max(START, Math.floor(won ? race.credits + prize : before + (made > 0 ? made / 2 : made)));
+  career.credits = Math.max(START, Math.floor(won ? race.credits + prize : before + Math.min(made, made / 2)));
   if (won) turnIn(career.file, career.at);
   const first = won && career.open === career.at + 1 && career.open < EVENTS.length, last = won && career.at === EVENTS.length - 1;
   if (first) { career.open++; career.at++; }
@@ -1577,7 +1577,7 @@ function layProps() {
 function herald(text, seconds = 1.6) { $('herald').textContent = text; $('herald').className = 'show'; clearTimeout(herald.timer); herald.timer = setTimeout(() => { $('herald').className = ''; }, seconds * 1000); }
 const loud = e => clamp(1 - Math.hypot(e.x - race.me.x, e.z - race.me.z) / 80, 0, 1), spray = (x, y, z, n, color, speed, life, size, drift = [0, 0]) => { for (let k = 0; k < n && sparks.length < 320; k++) { const a = Math.random() * 6.28, s = speed * (0.3 + Math.random()); sparks.push({ x, y, z, vx: Math.cos(a) * s + drift[0], vy: speed * Math.random(), vz: Math.sin(a) * s + drift[1], t: 0, life: life * (0.6 + Math.random() * 0.7), color, size }); } };
 const C1 = new THREE.Color('#ffd98a'), C2 = new THREE.Color('#ff9a3c'), C3 = new THREE.Color('#4a4038'), C4 = new THREE.Color('#bfe9ff');
-function pop(e, text, big) { const p = V3.set(e.x, 2.2, e.z).project(camera); if (p.z > 1) p.set(0, 0.1, 0); const d = document.createElement('div'); d.className = 'pay'; d.textContent = text; d.style.left = `${clamp((p.x + 1) * 50, 8, 92)}%`; d.style.top = `${clamp((1 - p.y) * 50, 14, 80)}%`; if (big) d.style.fontSize = '32px'; document.body.append(d); setTimeout(() => d.remove(), 900); }
+function pop(e, text, big) { const p = V3.set(e.x, 2.2, e.z).project(camera); if (p.z > 1) p.set(0, 0.1, 0); const d = document.createElement('div'); d.className = calm() ? 'pay still' : 'pay'; d.textContent = text; d.style.left = `${clamp((p.x + 1) * 50, 8, 92)}%`; d.style.top = `${clamp((1 - p.y) * 50, 14, 80)}%`; if (big) d.style.fontSize = '32px'; document.body.append(d); setTimeout(() => d.remove(), 900); }
 
 function show_(e) {
   const v = e.x === undefined ? 1 : loud(e), mine = e.mine && !calm();
@@ -1597,13 +1597,15 @@ function show_(e) {
 }
 function finish() {
   const { won, how, place: at } = race.over, got = settle(own, race); keepCareer(); score = race.credits + got.prize;
-  const lines = [say(`o_${how}`, { n: at }), say('tally', { killed: race.killed, crowd: race.crowd, wrecks: race.wrecks })]; if (got.first) lines.push(say('opened', { name: say(`v_${EVENTS[own.at].id}`) })); if (got.last) lines.push(say('champion'));
-  put_('over-money', got.prize ? say('prize', { n: formatScore(got.prize), all: formatScore(own.credits) }) : say('kept', { all: formatScore(own.credits) })); fill($('again'), won ? 'nextRace' : 'again'); endRound(won, { title: say(got.last ? 'won' : won ? 'youWon' : how === 'time' ? 'timeUp' : 'writtenOff'), detail: sentences(lines, LANG) }); quiet();
+  const lines = [say(`o_${how}`, { n: at }), say('runOver', { n: race.killed, crowd: race.crowd }), say('scrapped', { n: race.wrecks })]; if (got.first) lines.push(say('opened', { name: say(`v_${EVENTS[own.at].id}`) })); if (got.last) lines.push(say('champion'));
+  put_('over-money', got.prize ? say('prize', { n: formatScore(got.prize), all: formatScore(own.credits) }) : say('kept', { n: formatScore(own.credits) })); fill($('again'), won ? 'nextRace' : 'again'); endRound(won, { title: say(got.last ? 'won' : won ? 'youWon' : how === 'time' ? 'timeUp' : 'writtenOff'), detail: sentences(lines, LANG) }); quiet();
 }
 
+// The clock is running, so the race waits while the player is in another window.
+const pausesAway = () => true;
 function update(dt) {
   if (wasPressed('view')) view = (view + 1) % 3; if (wasPressed('tow') && race.count <= 0) { tow(race, race.me); }
-  if (wasPressed('info')) urge(say('stands', { clock: Math.ceil(race.clock), place: standing(race), lap: Math.min(race.me.laps + 1, race.laps), of: race.laps, foes: race.cars.filter(c => c !== race.me && !c.wreck).length, crowd: race.people.length, hp: Math.ceil(race.me.hp / race.me.tune.hp * 100) }));
+  if (wasPressed('info')) urge(sentences([say('seconds', { n: Math.ceil(race.clock) }), say('lapNow', { n: Math.min(race.me.laps + 1, race.laps), of: race.laps }), say('placeOf', { n: standing(race) }), say('foesOn', { n: race.cars.filter(c => c !== race.me && !c.wreck).length }), say('crowdOn', { n: race.people.length }), say('health', { hp: Math.ceil(race.me.hp / race.me.tune.hp * 100) })], LANG));
   left += dt; if (left < TICK) return; left -= TICK;
   tick(race, { gas: (isHeld('up') ? 1 : 0) - (isHeld('down') ? 1 : 0), steer: (isHeld('right') ? 1 : 0) - (isHeld('left') ? 1 : 0), hand: isHeld('action'), mend: isHeld('mend') }, TICK); const { me } = race;
   for (const e of race.events.splice(0)) show_(e);
@@ -1665,7 +1667,7 @@ function dials(going) {
 function buildGarage() {
   const button = (box, act) => { const b = document.createElement('button'); b.onclick = act; $(box).append(b); return b; };
   for (const n of [0, 1, 2]) button('grades', () => { own.grade = n; changed(); }); PARTS.forEach((p, n) => button('parts', () => { shop(n); }));
-  $('before').onclick = () => { choose(own, -1); changed(true); }; $('after').onclick = () => { choose(own, 1); changed(true); }; $('to-garage').onclick = () => pastForms(toGarage); buildForms(); garage();
+  $('before').onclick = () => { choose(own, -1); changed(true); }; $('after').onclick = () => { choose(own, 1); changed(true); }; $('to-garage').onclick = () => pastForms(toGarage); buildForms(); $('over').firstElementChild.setAttribute('aria-describedby', 'over-detail over-best over-money'); garage();
 }
 function changed(place_) { keepCareer(); garage(); if (place_) { reset(); urge(`${$('event').textContent}. ${$('about').textContent}`); } }
 function shop(n) { if (buy(own, PARTS[n])) { sound(520, 0.12, 'triangle', 780, 0.16); changed(); reset(); urge($('parts').children[n].textContent); } else { sound(140, 0.1, 'triangle', 100, 0.12); urge(say('tooDear')); } }
@@ -1764,6 +1766,11 @@ function endRound(won, { title, detail } = {}) {
 }
 
 for (const line of document.querySelectorAll('.leave')) line.hidden = history.length <= 1;
+
+// A game with a clock, or that never stands still, says `const pausesAway = () => true;` and pauses when the player
+// turns to another window.
+const _away = () => { if (state === 'playing' && typeof pausesAway === 'function' && pausesAway()) show('paused'); };
+addEventListener('blur', _away); document.addEventListener('visibilitychange', () => { if (document.hidden) _away(); });
 
 // The loop: keys → fixed-step simulation → draw → render. Game rules never run in draw.
 const STEP = 1 / 120, _clock = new THREE.Clock();

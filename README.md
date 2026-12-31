@@ -30,7 +30,7 @@ Race, wreck or run over everything in your way, for [Omarchy](https://omarchy.or
 | Esc or P | Pause, resume, or go back to the list |
 | M | Sound on or off |
 
-With a gamepad, the stick or the cross steers and the triggers drive. A is the handbrake, X repairs, Y calls for a tow, the right bumper changes the view, Start pauses. On the title, X, Y and the right bumper buy the three parts. On the title, pause, end and options screens the stick or the cross goes from button to button, A presses and B goes back.
+With a gamepad, the stick or the cross steers and the triggers drive. A is the handbrake, X repairs, Y calls for a tow, the right bumper changes the view, Start pauses. On the title, pause, end and options screens the stick or the cross goes from button to button, A presses and B goes back.
 
 One HTML file drawn with three.js, with nothing to download. It follows your Omarchy theme: a city by day in a light theme, by night in a dark one.
 

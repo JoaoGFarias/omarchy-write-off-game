@@ -8,7 +8,7 @@ async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); for (let i
   const to = async e => { for (let i = 0; i < 60 && document.activeElement !== e; i++) await press(RIGHT); return document.activeElement === e; };
   const options = async (from, id) => { await round(from); out[`${from}FindsOptions`] = await to($(id)); const was = T.state; await press(A); out[`${from}Options`] = T.state === 'options'; await press(B); out[`${from}Back`] = T.state === was && document.activeElement === $(id); };
 
-  await frames(3); await push(0, 1); out.stickMoves = all('title').includes(document.activeElement); out.shows = getComputedStyle(document.activeElement).outlineStyle === 'solid';
+  T.skipStory?.(); await frames(3); await push(0, 1); out.stickMoves = all('title').includes(document.activeElement); out.shows = getComputedStyle(document.activeElement).outlineStyle === 'solid';
   await options('title', 'to-options'); await press(A); await round('options');
   const rows = [...document.querySelectorAll('#settings .row')], glow = rows.at(-2).querySelectorAll('button'), was = [...glow].findIndex(b => b.classList.contains('on')); await to(glow[1 - was]); await press(A); out.changes = glow[1 - was].classList.contains('on'); await to(glow[was]); await press(A); out.changesBack = glow[was].classList.contains('on');
   await to(rows[0].querySelector('button')); const top = () => document.activeElement.getBoundingClientRect().top, from = top(); await press(DOWN); out.nextRow = top() > from + 10; await press(START); out.startCloses = T.state === 'title';

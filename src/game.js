@@ -43,7 +43,7 @@ function layProps() {
 function herald(text, seconds = 1.6) { $('herald').textContent = text; $('herald').className = 'show'; clearTimeout(herald.timer); herald.timer = setTimeout(() => { $('herald').className = ''; }, seconds * 1000); }
 const loud = e => clamp(1 - Math.hypot(e.x - race.me.x, e.z - race.me.z) / 80, 0, 1), spray = (x, y, z, n, color, speed, life, size, drift = [0, 0]) => { for (let k = 0; k < n && sparks.length < 320; k++) { const a = Math.random() * 6.28, s = speed * (0.3 + Math.random()); sparks.push({ x, y, z, vx: Math.cos(a) * s + drift[0], vy: speed * Math.random(), vz: Math.sin(a) * s + drift[1], t: 0, life: life * (0.6 + Math.random() * 0.7), color, size }); } };
 const C1 = new THREE.Color('#ffd98a'), C2 = new THREE.Color('#ff9a3c'), C3 = new THREE.Color('#4a4038'), C4 = new THREE.Color('#bfe9ff');
-function pop(e, text, big) { const p = V3.set(e.x, 2.2, e.z).project(camera); if (p.z > 1) p.set(0, 0.1, 0); const d = document.createElement('div'); d.className = 'pay'; d.textContent = text; d.style.left = `${clamp((p.x + 1) * 50, 8, 92)}%`; d.style.top = `${clamp((1 - p.y) * 50, 14, 80)}%`; if (big) d.style.fontSize = '32px'; document.body.append(d); setTimeout(() => d.remove(), 900); }
+function pop(e, text, big) { const p = V3.set(e.x, 2.2, e.z).project(camera); if (p.z > 1) p.set(0, 0.1, 0); const d = document.createElement('div'); d.className = calm() ? 'pay still' : 'pay'; d.textContent = text; d.style.left = `${clamp((p.x + 1) * 50, 8, 92)}%`; d.style.top = `${clamp((1 - p.y) * 50, 14, 80)}%`; if (big) d.style.fontSize = '32px'; document.body.append(d); setTimeout(() => d.remove(), 900); }
 
 function show_(e) {
   const v = e.x === undefined ? 1 : loud(e), mine = e.mine && !calm();
@@ -63,13 +63,15 @@ function show_(e) {
 }
 function finish() {
   const { won, how, place: at } = race.over, got = settle(own, race); keepCareer(); score = race.credits + got.prize;
-  const lines = [say(`o_${how}`, { n: at }), say('tally', { killed: race.killed, crowd: race.crowd, wrecks: race.wrecks })]; if (got.first) lines.push(say('opened', { name: say(`v_${EVENTS[own.at].id}`) })); if (got.last) lines.push(say('champion'));
-  put_('over-money', got.prize ? say('prize', { n: formatScore(got.prize), all: formatScore(own.credits) }) : say('kept', { all: formatScore(own.credits) })); fill($('again'), won ? 'nextRace' : 'again'); endRound(won, { title: say(got.last ? 'won' : won ? 'youWon' : how === 'time' ? 'timeUp' : 'writtenOff'), detail: sentences(lines, LANG) }); quiet();
+  const lines = [say(`o_${how}`, { n: at }), say('runOver', { n: race.killed, crowd: race.crowd }), say('scrapped', { n: race.wrecks })]; if (got.first) lines.push(say('opened', { name: say(`v_${EVENTS[own.at].id}`) })); if (got.last) lines.push(say('champion'));
+  put_('over-money', got.prize ? say('prize', { n: formatScore(got.prize), all: formatScore(own.credits) }) : say('kept', { n: formatScore(own.credits) })); fill($('again'), won ? 'nextRace' : 'again'); endRound(won, { title: say(got.last ? 'won' : won ? 'youWon' : how === 'time' ? 'timeUp' : 'writtenOff'), detail: sentences(lines, LANG) }); quiet();
 }
 
+// The clock is running, so the race waits while the player is in another window.
+const pausesAway = () => true;
 function update(dt) {
   if (wasPressed('view')) view = (view + 1) % 3; if (wasPressed('tow') && race.count <= 0) { tow(race, race.me); }
-  if (wasPressed('info')) urge(say('stands', { clock: Math.ceil(race.clock), place: standing(race), lap: Math.min(race.me.laps + 1, race.laps), of: race.laps, foes: race.cars.filter(c => c !== race.me && !c.wreck).length, crowd: race.people.length, hp: Math.ceil(race.me.hp / race.me.tune.hp * 100) }));
+  if (wasPressed('info')) urge(sentences([say('seconds', { n: Math.ceil(race.clock) }), say('lapNow', { n: Math.min(race.me.laps + 1, race.laps), of: race.laps }), say('placeOf', { n: standing(race) }), say('foesOn', { n: race.cars.filter(c => c !== race.me && !c.wreck).length }), say('crowdOn', { n: race.people.length }), say('health', { hp: Math.ceil(race.me.hp / race.me.tune.hp * 100) })], LANG));
   left += dt; if (left < TICK) return; left -= TICK;
   tick(race, { gas: (isHeld('up') ? 1 : 0) - (isHeld('down') ? 1 : 0), steer: (isHeld('right') ? 1 : 0) - (isHeld('left') ? 1 : 0), hand: isHeld('action'), mend: isHeld('mend') }, TICK); const { me } = race;
   for (const e of race.events.splice(0)) show_(e);
@@ -131,7 +133,7 @@ function dials(going) {
 function buildGarage() {
   const button = (box, act) => { const b = document.createElement('button'); b.onclick = act; $(box).append(b); return b; };
   for (const n of [0, 1, 2]) button('grades', () => { own.grade = n; changed(); }); PARTS.forEach((p, n) => button('parts', () => { shop(n); }));
-  $('before').onclick = () => { choose(own, -1); changed(true); }; $('after').onclick = () => { choose(own, 1); changed(true); }; $('to-garage').onclick = () => pastForms(toGarage); buildForms(); garage();
+  $('before').onclick = () => { choose(own, -1); changed(true); }; $('after').onclick = () => { choose(own, 1); changed(true); }; $('to-garage').onclick = () => pastForms(toGarage); buildForms(); $('over').firstElementChild.setAttribute('aria-describedby', 'over-detail over-best over-money'); garage();
 }
 function changed(place_) { keepCareer(); garage(); if (place_) { reset(); urge(`${$('event').textContent}. ${$('about').textContent}`); } }
 function shop(n) { if (buy(own, PARTS[n])) { sound(520, 0.12, 'triangle', 780, 0.16); changed(); reset(); urge($('parts').children[n].textContent); } else { sound(140, 0.1, 'triangle', 100, 0.12); urge(say('tooDear')); } }

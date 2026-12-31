@@ -25,7 +25,7 @@
   button { font: inherit; font-size: 17px; padding: 9px 16px; border-radius: 10px; cursor: pointer; color: var(--foreground); background: color-mix(in srgb, var(--foreground) 10%, var(--background)); border: 1px solid color-mix(in srgb, var(--foreground) 30%, transparent); } button:disabled { opacity: .45; cursor: default; } button b { color: var(--accent); }
   .row { display: flex; gap: 10px; justify-content: center; margin: 13px 0; } .row .on { border-color: var(--accent); outline: 2px solid var(--accent); }
   #gun { padding: 5px 12px; border-radius: 8px; background: color-mix(in srgb, var(--background) 86%, transparent); } .bar { position: relative; width: 190px; height: 18px; border-radius: 9px; overflow: hidden; background: color-mix(in srgb, var(--background) 80%, transparent); border: 1px solid color-mix(in srgb, var(--foreground) 40%, transparent); } .bar i { position: absolute; left: 0; height: 100%; background: var(--red); } #vest { height: 6px !important; bottom: 0; background: var(--cyan) !important; }
-  .pay { position: fixed; transform: translate(-50%, -50%); color: var(--yellow); font-size: 22px; font-weight: 700; pointer-events: none; animation: pay .9s ease-out forwards; text-shadow: 0 1px 3px var(--background); } @keyframes pay { to { transform: translate(-50%, -190%); opacity: 0; } }
+  .pay { position: fixed; transform: translate(-50%, -50%); color: var(--yellow); font-size: 22px; font-weight: 700; pointer-events: none; animation: pay .9s ease-out forwards; text-shadow: 0 1px 3px var(--background); } .pay.still { animation: none; } @keyframes pay { to { transform: translate(-50%, -190%); opacity: 0; } }
   #map { background: color-mix(in srgb, var(--background) 80%, transparent); position: fixed; right: 20px; top: 66px; width: 180px; height: 180px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--foreground) 35%, transparent); visibility: hidden; } .playing #map { visibility: visible; }
   #hud { align-content: flex-start; right: auto; max-width: calc(50vw - 110px); gap: 8px; } #hud > .dim { margin-left: 0; }
   #clock { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); padding: 2px 20px; border-radius: 10px; font-size: 44px; font-weight: 700; font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--background) 86%, transparent); } #clock.late { color: var(--red-text); }
@@ -139,7 +139,7 @@ const KEY_REPEAT = true;                  // true: a held move key repeats, for 
 
 const ACTIONS = {
   left: ['ArrowLeft', 'a'], right: ['ArrowRight', 'd'], up: ['ArrowUp', 'w'], down: ['ArrowDown', 's'],
-  action: ['Space'], mend: ['e'], tow: ['t'], view: ['c'], one: ['1', 'e'], two: ['2', 't'], three: ['3', 'c'], garage: ['b'], pause: ['Escape', 'p'], leave: ['q'], mute: ['m'], help: ['/', '?'], options: ['o'],
+  action: ['Space'], mend: ['e'], tow: ['t'], view: ['c'], one: ['1'], two: ['2'], three: ['3'], garage: ['b'], pause: ['Escape', 'p'], leave: ['q'], mute: ['m'], help: ['/', '?'], options: ['o'],
   info: ['i'], file: ['l'],
 };
 const PAD = { 2: 'e', 3: 't', 5: 'c', 6: 'ArrowDown', 7: 'ArrowUp', 8: '?' };      // what a gamepad's other buttons press
