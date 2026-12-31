@@ -59,6 +59,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends fonts-noto-cjk fonts-jetbrains-mono > /dev/null
       - name: Play the game in a headless browser
         run: npm run browser
+        env:
+          THRIFT: 8
 
   mutation:
     name: Mutation score must stay at 100% (${{ matrix.part }})
