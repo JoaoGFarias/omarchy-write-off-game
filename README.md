@@ -22,6 +22,10 @@ omarchy games vibes install https://github.com/JoaoGFarias/omarchy-write-off-gam
 
 It then appears in Game Vibes as **Write-Off**. To remove it: `omarchy games vibes remove write-off`.
 
+### Windows, Mac and other Linux
+
+Download [write-off.zip](https://github.com/JoaoGFarias/omarchy-write-off-game/releases/latest/download/write-off.zip), unpack the whole folder, and open `index.html` in it with Chrome, Edge, Chromium or Firefox. It needs no internet connection. It has been tried in Chromium on Linux only.
+
 ## Play
 
 | Key | What it does |
