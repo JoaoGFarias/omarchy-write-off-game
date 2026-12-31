@@ -38,6 +38,8 @@ It then appears in Game Vibes as **Write-Off**. To remove it: `omarchy games vib
 | Esc or P | Pause, resume, or go back to the list |
 | M | Sound on or off |
 
+Every key and every gamepad button can be changed, in the options (`O`) under Controls: two keys and one button for each action. If something else already had the key, the two swap. Button names follow the gamepad: PlayStation, Xbox, Nintendo, or numbers for any other. `Esc` always pauses.
+
 The flat arrow under the clock points to the next gate, to the degree: it turns green when the car points at it, and its stripes run faster as the gate comes near.
 
 In the options (`O`) the water around the city can be opened. It is an invisible wall at first; opened, a car that goes over the edge falls in, sinks, and is back on the road after 1, 2, 3 or 5 seconds, at no charge. The rivals fall in too.

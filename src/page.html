@@ -142,12 +142,13 @@ const KEY_REPEAT = true;                  // true: a held move key repeats, for 
 
 const ACTIONS = {
   left: ['ArrowLeft', 'a'], right: ['ArrowRight', 'd'], up: ['ArrowUp', 'w'], down: ['ArrowDown', 's'],
-  action: ['Space'], mend: ['e'], tow: ['t'], view: ['c'], one: ['1'], two: ['2'], three: ['3'], garage: ['b'], pause: ['Escape', 'p'], leave: ['q'], mute: ['m'], help: ['/', '?'], options: ['o'],
+  action: ['Space'], mend: ['e'], tow: ['t'], view: ['c'], one: ['Digit1', 'Numpad1'], two: ['Digit2', 'Numpad2'], three: ['Digit3', 'Numpad3'], garage: ['b'], pause: ['Escape', 'p'], leave: ['q'], mute: ['m'], help: ['/', '?'], options: ['o'],
   info: ['i'], file: ['l'],
 };
 const PAD = { 2: 'e', 3: 't', 5: 'c', 6: 'ArrowDown', 7: 'ArrowUp', 8: '?' };      // what a gamepad's other buttons press
 
 // @include shared/kit.js
+// @include shared/binds.js
 // @include words.js
 // @include shared/words.js
 // @include shared/log.js
