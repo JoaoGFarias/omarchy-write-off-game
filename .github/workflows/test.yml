@@ -31,7 +31,8 @@ jobs:
         run: npm run coverage
       - name: Into how many parts the mutation run is split ("mutationParts" in package.json)
         id: parts
-        run: node -p "const n = require('./package.json').mutationParts ?? 1; 'parts=' + JSON.stringify(Array.from({ length: n }, (_, i) => i + 1 + '/' + n))" >> "$GITHUB_OUTPUT"
+        run: |
+          node -p "const n = require('./package.json').mutationParts ?? 1; 'parts=' + JSON.stringify(Array.from({ length: n }, (_, i) => i + 1 + '/' + n))" >> "$GITHUB_OUTPUT"
 
   browser:
     name: Browser checks
