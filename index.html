@@ -3738,20 +3738,7 @@ function move(race, car, input, dt) {
   }
 }
 
-// input: { gas, steer, hand, mend }.
-function tick(race, input, dt) {
-  if (race.over) return;
-  if (race.count > 0) {
-    const was = Math.ceil(race.count);
-    race.count -= dt;
-    if (Math.ceil(race.count) !== was) tell_(race, 'count', { n: Math.max(0, Math.ceil(race.count)) });
-    return;
-  }
-  const { me, city, roll } = race;
-  race.time += dt;
-  race.clock -= dt;
-  race.chained = Math.max(0, race.chained - dt);
-  if (!race.chained) race.chain = 0;
+function wearPerks(race, dt) {
   for (const k of Object.keys(race.perks)) {
     race.perks[k] -= dt;
     if (race.perks[k] <= 0) {
@@ -3759,25 +3746,20 @@ function tick(race, input, dt) {
       tell_(race, 'worn', { perk: k });
     }
   }
-  retune(race);
-  const perks = race.perks;
-  const slow = perks.slow ? 0.35 : 1;
+}
+
+// Mending costs credits, and goes on while the key is held.
+function mendCar(race, input, dt, me) {
   if (input.mend && race.credits > 0 && me.hp < me.tune.hp) {
     const much = Math.min(35 * dt, me.tune.hp - me.hp, race.credits / MEND);
     me.hp += much;
     race.credits = Math.max(0, race.credits - much * MEND);
     me.dents = me.dents.map(d => Math.max(0, d - dt * 0.8));
   }
-  if (perks.hops && !me.y && roll(45) === 0) {
-    me.vy = 4 + roll(4);
-    me.y = 0.01;
-  }
-  for (const car of race.cars) {
-    const d = car === me ? dt : dt * slow;
-    move(race, car, car.wreck || car.lost > 0 ? {} : car === me ? input : rival(race, car, d), d);
-    gates(race, car);
-  }
-  // Cars against cars: whoever drives into the other hurts it more than itself.
+}
+
+// Cars against cars: whoever drives into the other hurts it more than itself.
+function ramCars(race, me) {
   for (const [i, a] of race.cars.entries())
     for (const b of race.cars.slice(i + 1)) {
       if (Math.abs(a.y - b.y) > 1.2) continue;
@@ -3799,7 +3781,11 @@ function tick(race, input, dt) {
       damage(race, a, toA, to, b);
       damage(race, b, toB, back, a);
     }
-  // People: they walk, jump aside, and don't always make it.
+}
+
+// People: they walk, jump aside, and don't always make it.
+function movePeople(race, dt, perks, slow, me) {
+  const { city, roll } = race;
   for (const person of [...race.people]) {
     if (!perks.frozen) {
       if (person.state === 'walk')
@@ -3829,6 +3815,9 @@ function tick(race, input, dt) {
       }
     }
   }
+}
+
+function breakThings(race, me) {
   for (const thing of race.things)
     if (!thing.down)
       for (const c of race.cars) {
@@ -3845,6 +3834,10 @@ function tick(race, input, dt) {
         if (thing.what === 'petrol') blast(race, thing.x, thing.z, c);
         break;
       }
+}
+
+function takeBarrels(race, dt, me) {
+  const { roll } = race;
   for (const barrel of race.barrels) {
     barrel.back = Math.max(0, barrel.back - dt);
     if (!barrel.back && !me.y && within(barrel, me, 2.4)) {
@@ -3853,6 +3846,40 @@ function tick(race, input, dt) {
       barrel.what = Object.keys(PERKS)[roll(Object.keys(PERKS).length)];
     }
   }
+}
+
+// input: { gas, steer, hand, mend }.
+function tick(race, input, dt) {
+  if (race.over) return;
+  if (race.count > 0) {
+    const was = Math.ceil(race.count);
+    race.count -= dt;
+    if (Math.ceil(race.count) !== was) tell_(race, 'count', { n: Math.max(0, Math.ceil(race.count)) });
+    return;
+  }
+  const { me, roll } = race;
+  race.time += dt;
+  race.clock -= dt;
+  race.chained = Math.max(0, race.chained - dt);
+  if (!race.chained) race.chain = 0;
+  wearPerks(race, dt);
+  retune(race);
+  const perks = race.perks;
+  const slow = perks.slow ? 0.35 : 1;
+  mendCar(race, input, dt, me);
+  if (perks.hops && !me.y && roll(45) === 0) {
+    me.vy = 4 + roll(4);
+    me.y = 0.01;
+  }
+  for (const car of race.cars) {
+    const d = car === me ? dt : dt * slow;
+    move(race, car, car.wreck || car.lost > 0 ? {} : car === me ? input : rival(race, car, d), d);
+    gates(race, car);
+  }
+  ramCars(race, me);
+  movePeople(race, dt, perks, slow, me);
+  breakThings(race, me);
+  takeBarrels(race, dt, me);
   if (race.cars.every(c => c === me || c.wreck)) end(race, true, 'rivals');
   else if (!race.people.length) end(race, true, 'streets');
   else if (race.clock <= 0) {
@@ -5544,15 +5571,8 @@ function drums() {
 
 const _flying = new THREE.Matrix4();
 const _flyingAt = new THREE.Vector3();
-function draw(dt) {
-  formPad();
-  const { me } = race;
-  const going = state === 'playing';
-  const ahead_ = going && race.count <= 0 ? left : 0;
-  const ease = (a, b, k) => THREE.MathUtils.damp(a, b, k, dt);
-  document.body.classList.toggle('playing', going);
-  document.body.classList.toggle('hurt', me.hp < me.tune.hp * 0.35);
-  // Cars, a little ahead of the rules' last step so that they move evenly on any screen.
+// Cars, a little ahead of the rules' last step so that they move evenly on any screen.
+function drawCars(dt, ahead_, going, ease) {
   for (const [car, model] of views) {
     model.position.set(car.x + car.vx * ahead_, car.y, car.z + car.vz * ahead_);
     const slide = car.vz * Math.cos(car.angle) - car.vx * Math.sin(car.angle);
@@ -5571,7 +5591,10 @@ function draw(dt) {
       });
     }
   }
-  // The camera: behind the car and a little late, further back when fast, never inside a house. On the title it circles.
+}
+
+// The camera: behind the car and a little late, further back when fast, never inside a house. On the title it circles.
+function followCar(dt, me, ease, ahead_) {
   const fast = speedOf(me);
   if (state === 'title' || (state === 'form' && race.count === 3)) {
     eye.turn += dt * (calm() ? 0 : 0.12);
@@ -5607,8 +5630,10 @@ function draw(dt) {
   sun.position.set(mx - 40, 78, mz + 34);
   sun.target.position.set(mx, 0, mz);
   sky.position.copy(camera.position);
-  drawPeople(dt, race, camera.position, going);
-  // Broken things fly off as one, turning as they go, and stay where they come to rest.
+}
+
+// Broken things fly off as one, turning as they go, and stay where they come to rest.
+function flyLitter(dt, going) {
   for (const flung of litter)
     if (going && !flung.still) {
       flung.vy -= 14 * dt;
@@ -5639,6 +5664,9 @@ function draw(dt) {
         props[k].instanceMatrix.needsUpdate = true;
       }
     }
+}
+
+function drawBlood() {
   let n = 0;
   for (const stain of race.blood)
     for (let k = 0; k < 6 && own.blood < 2; k++) {
@@ -5653,7 +5681,10 @@ function draw(dt) {
     }
   blots.count = n;
   blots.instanceMatrix.needsUpdate = blots.instanceColor.needsUpdate = true;
-  n = 0;
+}
+
+function drawBarrels() {
+  let drawn = 0;
   for (const barrel of race.barrels) {
     const y = barrel.back ? -5 : 1 + (calm() ? 0 : Math.sin(race.time * 3 + barrel.x) * 0.12);
     for (const [dy, h, r, color] of [
@@ -5661,12 +5692,15 @@ function draw(dt) {
       [0.35, 0.16, 1.06, '#ffffff'],
       [-0.35, 0.16, 1.06, '#ffffff'],
     ]) {
-      barrelViews.setMatrixAt(n, place(barrel.x, y + dy, barrel.z, 0, r, h, r));
-      barrelViews.setColorAt(n++, TINT.set(color));
+      barrelViews.setMatrixAt(drawn, place(barrel.x, y + dy, barrel.z, 0, r, h, r));
+      barrelViews.setColorAt(drawn++, TINT.set(color));
     }
   }
-  barrelViews.count = n;
+  barrelViews.count = drawn;
   barrelViews.instanceMatrix.needsUpdate = barrelViews.instanceColor.needsUpdate = true;
+}
+
+function drawSparks(dt, going) {
   if (going)
     for (const spark of sparks) {
       spark.t += dt;
@@ -5682,6 +5716,23 @@ function draw(dt) {
   });
   puffs.count = sparks.length;
   puffs.instanceMatrix.needsUpdate = puffs.instanceColor.needsUpdate = true;
+}
+
+function draw(dt) {
+  formPad();
+  const { me } = race;
+  const going = state === 'playing';
+  const ahead_ = going && race.count <= 0 ? left : 0;
+  const ease = (a, b, k) => THREE.MathUtils.damp(a, b, k, dt);
+  document.body.classList.toggle('playing', going);
+  document.body.classList.toggle('hurt', me.hp < me.tune.hp * 0.35);
+  drawCars(dt, ahead_, going, ease);
+  followCar(dt, me, ease, ahead_);
+  drawPeople(dt, race, camera.position, going);
+  flyLitter(dt, going);
+  drawBlood();
+  drawBarrels();
+  drawSparks(dt, going);
   const gate = crossing(race.city, race.path[me.next]);
   gateView.visible = going;
   gateView.position.set(gate.x, 0, gate.z);

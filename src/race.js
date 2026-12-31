@@ -492,20 +492,7 @@ function move(race, car, input, dt) {
   }
 }
 
-// input: { gas, steer, hand, mend }.
-export function tick(race, input, dt) {
-  if (race.over) return;
-  if (race.count > 0) {
-    const was = Math.ceil(race.count);
-    race.count -= dt;
-    if (Math.ceil(race.count) !== was) tell_(race, 'count', { n: Math.max(0, Math.ceil(race.count)) });
-    return;
-  }
-  const { me, city, roll } = race;
-  race.time += dt;
-  race.clock -= dt;
-  race.chained = Math.max(0, race.chained - dt);
-  if (!race.chained) race.chain = 0;
+function wearPerks(race, dt) {
   for (const k of Object.keys(race.perks)) {
     race.perks[k] -= dt;
     if (race.perks[k] <= 0) {
@@ -513,25 +500,20 @@ export function tick(race, input, dt) {
       tell_(race, 'worn', { perk: k });
     }
   }
-  retune(race);
-  const perks = race.perks;
-  const slow = perks.slow ? 0.35 : 1;
+}
+
+// Mending costs credits, and goes on while the key is held.
+function mendCar(race, input, dt, me) {
   if (input.mend && race.credits > 0 && me.hp < me.tune.hp) {
     const much = Math.min(35 * dt, me.tune.hp - me.hp, race.credits / MEND);
     me.hp += much;
     race.credits = Math.max(0, race.credits - much * MEND);
     me.dents = me.dents.map(d => Math.max(0, d - dt * 0.8));
   }
-  if (perks.hops && !me.y && roll(45) === 0) {
-    me.vy = 4 + roll(4);
-    me.y = 0.01;
-  }
-  for (const car of race.cars) {
-    const d = car === me ? dt : dt * slow;
-    move(race, car, car.wreck || car.lost > 0 ? {} : car === me ? input : rival(race, car, d), d);
-    gates(race, car);
-  }
-  // Cars against cars: whoever drives into the other hurts it more than itself.
+}
+
+// Cars against cars: whoever drives into the other hurts it more than itself.
+function ramCars(race, me) {
   for (const [i, a] of race.cars.entries())
     for (const b of race.cars.slice(i + 1)) {
       if (Math.abs(a.y - b.y) > 1.2) continue;
@@ -553,7 +535,11 @@ export function tick(race, input, dt) {
       damage(race, a, toA, to, b);
       damage(race, b, toB, back, a);
     }
-  // People: they walk, jump aside, and don't always make it.
+}
+
+// People: they walk, jump aside, and don't always make it.
+function movePeople(race, dt, perks, slow, me) {
+  const { city, roll } = race;
   for (const person of [...race.people]) {
     if (!perks.frozen) {
       if (person.state === 'walk')
@@ -583,6 +569,9 @@ export function tick(race, input, dt) {
       }
     }
   }
+}
+
+function breakThings(race, me) {
   for (const thing of race.things)
     if (!thing.down)
       for (const c of race.cars) {
@@ -599,6 +588,10 @@ export function tick(race, input, dt) {
         if (thing.what === 'petrol') blast(race, thing.x, thing.z, c);
         break;
       }
+}
+
+function takeBarrels(race, dt, me) {
+  const { roll } = race;
   for (const barrel of race.barrels) {
     barrel.back = Math.max(0, barrel.back - dt);
     if (!barrel.back && !me.y && within(barrel, me, 2.4)) {
@@ -607,6 +600,40 @@ export function tick(race, input, dt) {
       barrel.what = Object.keys(PERKS)[roll(Object.keys(PERKS).length)];
     }
   }
+}
+
+// input: { gas, steer, hand, mend }.
+export function tick(race, input, dt) {
+  if (race.over) return;
+  if (race.count > 0) {
+    const was = Math.ceil(race.count);
+    race.count -= dt;
+    if (Math.ceil(race.count) !== was) tell_(race, 'count', { n: Math.max(0, Math.ceil(race.count)) });
+    return;
+  }
+  const { me, roll } = race;
+  race.time += dt;
+  race.clock -= dt;
+  race.chained = Math.max(0, race.chained - dt);
+  if (!race.chained) race.chain = 0;
+  wearPerks(race, dt);
+  retune(race);
+  const perks = race.perks;
+  const slow = perks.slow ? 0.35 : 1;
+  mendCar(race, input, dt, me);
+  if (perks.hops && !me.y && roll(45) === 0) {
+    me.vy = 4 + roll(4);
+    me.y = 0.01;
+  }
+  for (const car of race.cars) {
+    const d = car === me ? dt : dt * slow;
+    move(race, car, car.wreck || car.lost > 0 ? {} : car === me ? input : rival(race, car, d), d);
+    gates(race, car);
+  }
+  ramCars(race, me);
+  movePeople(race, dt, perks, slow, me);
+  breakThings(race, me);
+  takeBarrels(race, dt, me);
   if (race.cars.every(c => c === me || c.wreck)) end(race, true, 'rivals');
   else if (!race.people.length) end(race, true, 'streets');
   else if (race.clock <= 0) {

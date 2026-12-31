@@ -554,15 +554,8 @@ function drums() {
 
 const _flying = new THREE.Matrix4();
 const _flyingAt = new THREE.Vector3();
-function draw(dt) {
-  formPad();
-  const { me } = race;
-  const going = state === 'playing';
-  const ahead_ = going && race.count <= 0 ? left : 0;
-  const ease = (a, b, k) => THREE.MathUtils.damp(a, b, k, dt);
-  document.body.classList.toggle('playing', going);
-  document.body.classList.toggle('hurt', me.hp < me.tune.hp * 0.35);
-  // Cars, a little ahead of the rules' last step so that they move evenly on any screen.
+// Cars, a little ahead of the rules' last step so that they move evenly on any screen.
+function drawCars(dt, ahead_, going, ease) {
   for (const [car, model] of views) {
     model.position.set(car.x + car.vx * ahead_, car.y, car.z + car.vz * ahead_);
     const slide = car.vz * Math.cos(car.angle) - car.vx * Math.sin(car.angle);
@@ -581,7 +574,10 @@ function draw(dt) {
       });
     }
   }
-  // The camera: behind the car and a little late, further back when fast, never inside a house. On the title it circles.
+}
+
+// The camera: behind the car and a little late, further back when fast, never inside a house. On the title it circles.
+function followCar(dt, me, ease, ahead_) {
   const fast = speedOf(me);
   if (state === 'title' || (state === 'form' && race.count === 3)) {
     eye.turn += dt * (calm() ? 0 : 0.12);
@@ -617,8 +613,10 @@ function draw(dt) {
   sun.position.set(mx - 40, 78, mz + 34);
   sun.target.position.set(mx, 0, mz);
   sky.position.copy(camera.position);
-  drawPeople(dt, race, camera.position, going);
-  // Broken things fly off as one, turning as they go, and stay where they come to rest.
+}
+
+// Broken things fly off as one, turning as they go, and stay where they come to rest.
+function flyLitter(dt, going) {
   for (const flung of litter)
     if (going && !flung.still) {
       flung.vy -= 14 * dt;
@@ -649,6 +647,9 @@ function draw(dt) {
         props[k].instanceMatrix.needsUpdate = true;
       }
     }
+}
+
+function drawBlood() {
   let n = 0;
   for (const stain of race.blood)
     for (let k = 0; k < 6 && own.blood < 2; k++) {
@@ -663,7 +664,10 @@ function draw(dt) {
     }
   blots.count = n;
   blots.instanceMatrix.needsUpdate = blots.instanceColor.needsUpdate = true;
-  n = 0;
+}
+
+function drawBarrels() {
+  let drawn = 0;
   for (const barrel of race.barrels) {
     const y = barrel.back ? -5 : 1 + (calm() ? 0 : Math.sin(race.time * 3 + barrel.x) * 0.12);
     for (const [dy, h, r, color] of [
@@ -671,12 +675,15 @@ function draw(dt) {
       [0.35, 0.16, 1.06, '#ffffff'],
       [-0.35, 0.16, 1.06, '#ffffff'],
     ]) {
-      barrelViews.setMatrixAt(n, place(barrel.x, y + dy, barrel.z, 0, r, h, r));
-      barrelViews.setColorAt(n++, TINT.set(color));
+      barrelViews.setMatrixAt(drawn, place(barrel.x, y + dy, barrel.z, 0, r, h, r));
+      barrelViews.setColorAt(drawn++, TINT.set(color));
     }
   }
-  barrelViews.count = n;
+  barrelViews.count = drawn;
   barrelViews.instanceMatrix.needsUpdate = barrelViews.instanceColor.needsUpdate = true;
+}
+
+function drawSparks(dt, going) {
   if (going)
     for (const spark of sparks) {
       spark.t += dt;
@@ -692,6 +699,23 @@ function draw(dt) {
   });
   puffs.count = sparks.length;
   puffs.instanceMatrix.needsUpdate = puffs.instanceColor.needsUpdate = true;
+}
+
+function draw(dt) {
+  formPad();
+  const { me } = race;
+  const going = state === 'playing';
+  const ahead_ = going && race.count <= 0 ? left : 0;
+  const ease = (a, b, k) => THREE.MathUtils.damp(a, b, k, dt);
+  document.body.classList.toggle('playing', going);
+  document.body.classList.toggle('hurt', me.hp < me.tune.hp * 0.35);
+  drawCars(dt, ahead_, going, ease);
+  followCar(dt, me, ease, ahead_);
+  drawPeople(dt, race, camera.position, going);
+  flyLitter(dt, going);
+  drawBlood();
+  drawBarrels();
+  drawSparks(dt, going);
   const gate = crossing(race.city, race.path[me.next]);
   gateView.visible = going;
   gateView.position.set(gate.x, 0, gate.z);
