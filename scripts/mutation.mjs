@@ -4,6 +4,7 @@
 // noticed even when no test failed. Here only a change that never ends runs out of time.
 //   node scripts/mutation.mjs <folder with Stryker installed> [jobs] [files...]
 // The tests of a file run one after the other, in the order given, until one notices: put the quick ones first.
+// While the file named by HOLD exists, no new change is tried: a way to pause a long run.
 // "mutation" in package.json says which tests go with which file; the first run is with nothing changed.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -22,10 +23,12 @@ function change(source, { start, end }, text) {
   return [source.slice(0, at(start)) + text + source.slice(at(end)), source.slice(at(start), at(end))];
 }
 // Runs the tests in a folder: failed, unnoticed (they pass), or endless.
+const running = new Set();
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => { for (const child of running) try { process.kill(-child.pid, 'SIGKILL'); } catch {} process.exit(130); });   // a change may never end by itself
 const run = (cwd, tests, limit) => new Promise(done => {
-  const child = spawn(process.execPath, ['--test', '--test-isolation=none', ...tests], { cwd, stdio: 'ignore', detached: true });
+  const child = spawn(process.execPath, ['--test', '--test-isolation=none', ...tests], { cwd, stdio: 'ignore', detached: true }); running.add(child);
   const stop = () => { try { process.kill(-child.pid, 'SIGKILL'); } catch {} }, timer = setTimeout(() => { stop(); done('endless'); }, limit);
-  child.on('exit', code => { clearTimeout(timer); done(code === 0 ? 'unnoticed' : 'failed'); });
+  child.on('exit', code => { clearTimeout(timer); running.delete(child); done(code === 0 ? 'unnoticed' : 'failed'); });
 });
 function copy() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mutation-'));
@@ -50,6 +53,7 @@ queue.reverse();
 await Promise.all(Array.from({ length: Number(jobs) }, async () => {
   const dir = copy();
   for (let next; (next = queue.pop());) {
+    while (process.env.HOLD && fs.existsSync(process.env.HOLD)) await new Promise(on => setTimeout(on, 5000));
     const { file, source, tests, limits, m } = next, target = path.join(dir, file), [changed, was] = change(source, m.location, m.replacement);
     fs.writeFileSync(target, changed);
     let result = 'unnoticed'; for (let k = 0; k < tests.length && result === 'unnoticed'; k++) result = await run(dir, [tests[k]], limits[k]);
