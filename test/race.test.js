@@ -223,3 +223,11 @@ test('a rival that falls in comes back too, and a wreck stays under', () => {
   const r = street({ foes: 1 }), foe = shore(r, r.cars[1]); r.sinks = 1; const seen = run(r, {}, 3).filter(e => ['overboard', 'ashore'].includes(e.what)); assert.deepEqual(seen.map(e => [e.what, e.mine]).slice(0, 2), [['overboard', false], ['ashore', false]]); assert.equal(foe.wreck, false);
   const q = street({ foes: 2 }), gone = shore(q, q.cars[1]); q.sinks = 1; gone.wreck = true; const later = whats(run(q, {}, 4)); assert.ok(later.includes('overboard') && !later.includes('ashore')); assert.equal(gone.lost, 1); assert.ok(gone.y < -2);
 });
+test('in the water a car drifts as far as its pace takes it, and is out the moment the time is up', () => {
+  const r = street(); r.sinks = 9; Object.assign(r.me, { x: -5 * TILE, z: 5 * TILE, y: -1, vx: 4, vz: 2, vy: 0, lost: 1 }); R.tick(r, {}, 0.5); close(r.me.x, -5 * TILE + 4 * Math.exp(-0.75) * 0.5); close(r.me.z, 5 * TILE + 2 * Math.exp(-0.75) * 0.5); close(r.me.y, -1.6); assert.equal(r.me.lost, 0.5); r.events.length = 0;
+  R.tick(r, {}, 0.5); assert.equal(r.me.lost, 0); assert.ok(whats(r.events).includes('ashore'));
+});
+test('while the water is closed nobody goes overboard, wherever they are', () => { const r = street(); Object.assign(r.me, { x: -5 * TILE, z: 5 * TILE, vx: 0, vz: 0 }); assert.ok(!whats(run(r, {}, STEP)).includes('overboard')); });
+test('a rival in the water waits there: it neither drives nor calls a tow, and its splash isn\'t yours', () => {
+  const r = street({ foes: 1 }), foe = shore(r, r.cars[1]); r.sinks = 6; const seen = run(r, {}, 4); assert.deepEqual(seen.filter(e => e.what === 'splash').map(e => e.mine), [false]); assert.ok(foe.lost > 0); assert.equal(foe.back, 0); assert.ok(foe.stuck < 0.1, `${foe.stuck}`);
+});

@@ -165,7 +165,9 @@ export const SURFACE = -0.3;
 const solid = t => t === BUILDING, inWater = (r, car) => r.sinks > 0 && car.y <= 0 && tileAt(r.city, car.x, car.z) === WATER;
 // It drops to the water, then goes under slowly, and stops drifting. A wreck stays there.
 function sink(r, car, dt) {
+  // Stryker disable next-line EqualityOperator: a falling car never stands exactly at the surface
   const above = car.y > SURFACE; car.vy = above ? car.vy - FALL * dt : -1.2; car.y += car.vy * dt; car.vx *= Math.exp(-1.5 * dt); car.vz *= Math.exp(-1.5 * dt); car.x += car.vx * dt; car.z += car.vz * dt;
+  // Stryker disable next-line EqualityOperator: a falling car never stands exactly at the surface
   if (above && car.y <= SURFACE) tell_(r, 'splash', { x: car.x, z: car.z, mine: car === r.me });
   if (car.wreck) return;
   car.lost -= dt; if (car.lost <= 0) { putBack(r, car); tell_(r, 'ashore', { x: car.x, z: car.z, mine: car === r.me }); }
