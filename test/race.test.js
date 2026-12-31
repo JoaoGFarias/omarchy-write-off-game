@@ -196,3 +196,30 @@ test('a dent is where the knock came from, whichever way you drive', () => {
   }
   for (const turn of [1, -1]) { const r = street(); r.me.angle = r.dir + turn * Math.PI / 2; go(r.me, 18); for (let n = 0; n < 90 && !r.events.some(e => e.what === 'crash'); n++) R.tick(r, {}, STEP); assert.deepEqual(r.me.dents.map(d => d > 0), [true, false, false, false], `${turn}`); }
 });
+
+// Beside the water: the car on the last dry metres before a tile of water, pointing at it.
+const shore = (r, car = r.me) => { const { city } = r; for (let z = 0; z < 400; z++) for (let x = 0; x < 400; x++) if (tileAt(city, (x + 0.5) * TILE, (z + 0.5) * TILE) === ROAD && tileAt(city, (x - 0.5) * TILE, (z + 0.5) * TILE) === WATER) { Object.assign(car, { x: (x + 0.5) * TILE, z: (z + 0.5) * TILE, angle: Math.PI, vx: -15, vz: 0, spin: 0, y: 0, vy: 0 }); return car; } };
+test('the water is a wall until it is opened', () => {
+  const r = street(); shore(r); const seen = whats(run(r, { gas: 1 }, 2)); assert.equal(r.sinks, 0); assert.ok(seen.includes('crash') && !seen.includes('overboard')); assert.notEqual(tileAt(r.city, r.me.x, r.me.z), WATER);
+});
+test('with open water a car falls in, sinks, and is back on the street after the time asked for, for free', () => {
+  for (const seconds of [1, 3]) {
+    const r = street(); r.sinks = seconds; shore(r); const before = r.credits, seen = []; let gone = 0, low = 0;
+    for (let n = 0; n < 60 * (seconds + 2) && !seen.some(e => e.what === 'ashore'); n++) { R.tick(r, { gas: 1 }, STEP); seen.push(...r.events.splice(0)); if (r.me.lost) { gone++; low = Math.min(low, r.me.y); } }
+    const list = seen.filter(e => ['overboard', 'splash', 'ashore', 'tow'].includes(e.what)); assert.deepEqual(whats(list), ['overboard', 'splash', 'ashore']); assert.deepEqual(list[0], { what: 'overboard', mine: true, seconds }); assert.ok(list[1].mine && list[2].mine);
+    close(gone * STEP, seconds, 0.04); close(low, R.SURFACE - 1.2 * (seconds - 0.2), 0.2); assert.equal(r.credits, before); assert.equal(tileAt(r.city, r.me.x, r.me.z), ROAD); assert.equal(r.me.lost, 0); assert.equal(speedOf(r.me), 0); assert.ok(r.me.y > 0);
+    assert.deepEqual([list[2].x, list[2].z], [r.me.x, r.me.z]);
+  }
+});
+test('in the water a car can\'t be driven, drifts to a stop, and a tow still brings it out at once', () => {
+  const at = steer => { const r = street(); r.sinks = 5; shore(r); run(r, { gas: 1, steer }, 1.5); return r; }, a = at(0), b = at(0); assert.ok(a.me.lost > 0); const { angle, x } = a.me; run(a, { gas: 1, steer: 1 }, 1); run(b, {}, 1); assert.deepEqual([a.me.x, a.me.angle], [b.me.x, angle]); assert.ok(a.me.x < x);
+  const v = a.me.vx, w = a.me.vz = 2; R.tick(a, {}, 0.1); close(a.me.vx, v * Math.exp(-0.15)); close(a.me.vz, w * Math.exp(-0.15)); R.tow(a, a.me); assert.equal(a.me.lost, 0); assert.equal(a.credits, b.credits - R.TOW);
+});
+test('a car in the air over the water falls in only when it comes down, and houses stay walls', () => {
+  const r = street(); r.sinks = 2; shore(r); Object.assign(r.me, { x: r.me.x - TILE, y: 1, vy: 0, vx: 0 }); assert.equal(tileAt(r.city, r.me.x, r.me.z), WATER); R.tick(r, {}, STEP); assert.equal(r.me.lost, 0); const seen = whats(run(r, {}, 1)); assert.ok(seen.includes('overboard')); assert.ok(r.me.lost > 0);
+  const q = street(), h = q.city.buildings[0]; q.sinks = 2; Object.assign(q.me, { x: h.x * TILE - 1.2, z: (h.y + 0.5) * TILE, angle: 0, vx: 15, vz: 0 }); assert.ok(whats(run(q, {}, 0.3)).includes('crash'));
+});
+test('a rival that falls in comes back too, and a wreck stays under', () => {
+  const r = street({ foes: 1 }), foe = shore(r, r.cars[1]); r.sinks = 1; const seen = run(r, {}, 3).filter(e => ['overboard', 'ashore'].includes(e.what)); assert.deepEqual(seen.map(e => [e.what, e.mine]).slice(0, 2), [['overboard', false], ['ashore', false]]); assert.equal(foe.wreck, false);
+  const q = street({ foes: 2 }), gone = shore(q, q.cars[1]); q.sinks = 1; gone.wreck = true; const later = whats(run(q, {}, 4)); assert.ok(later.includes('overboard') && !later.includes('ashore')); assert.equal(gone.lost, 1); assert.ok(gone.y < -2);
+});

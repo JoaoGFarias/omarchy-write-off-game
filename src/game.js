@@ -1,5 +1,5 @@
 // ---- The race on screen: camera, streets, sound, dials and the garage ------------------------------
-const TICK = 1 / 60; let race, own = career(FIXED_SEED ? null : saved.get('career', null)), views = new Map(), left = 0, view = 0, eye = { x: 0, y: 6, z: 0, turn: 0, far: 9 }, props, litter = [], sparks = [], puffs, blots, skids, skidAt = 0, ramps, barrelViews, gateView, arrow, sky, rings = [], cityOf = -1, engine_ = null, lastTick = 0, cries = 0;
+const TICK = 1 / 60; let race, own = career(FIXED_SEED ? null : saved.get('career', null)), views = new Map(), left = 0, view = 0, eye = { x: 0, y: 6, z: 0, turn: 0, far: 9 }, props, litter = [], sparks = [], puffs, blots, skids, skidAt = 0, ramps, barrelViews, gateView, sky, rings = [], cityOf = -1, engine_ = null, lastTick = 0, cries = 0;
 const keepCareer = () => { if (!FIXED_SEED) saved.set('career', own); }, many = (geometry, material, n, cast = true) => { const m = new THREE.InstancedMesh(geometry, material, n); m.frustumCulled = false; m.castShadow = cast; m.receiveShadow = !cast; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < n; i++) { m.setMatrixAt(i, hide); m.setColorAt(i, TINT.set('#ffffff')); } scene.add(m); return m; };
 const AIR = mix(BG, PALETTE.blue, DARK ? 0.16 : 0.22);
 
@@ -18,7 +18,7 @@ function build() {
   blots = many(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ roughness: 0.25, transparent: true, opacity: 0.9, depthWrite: false }), 90 * 6, false); skids = many(new THREE.PlaneGeometry(1, 0.26).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.5, depthWrite: false }), 700, false);
   puffs = many(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.85 }), 320, false); ramps = many(rampShape(), std('#ffffff', { side: THREE.DoubleSide }), 90); barrelViews = many(TUBE, std('#ffffff', { roughness: 0.4 }), 160 * 3);
   gateView = new THREE.Group(); const flag = new THREE.MeshBasicMaterial({ color: PALETTE.yellow, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false }), beam = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 1.6, 40, 1, true), flag); beam.position.y = 0.8; gateView.add(beam); scene.add(gateView);
-  const s = new THREE.Shape(); [[-1, -0.22], [0.1, -0.22], [0.1, -0.6], [1, 0], [0.1, 0.6], [0.1, 0.22], [-1, 0.22]].forEach(([x, y], k) => s[k ? 'lineTo' : 'moveTo'](x, y)); arrow = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.14, bevelEnabled: false }).rotateX(Math.PI / 2), [new THREE.MeshBasicMaterial({ color: PALETTE.yellow }), new THREE.MeshBasicMaterial({ color: mix(PALETTE.yellow, '#000000', 0.45) })]); scene.add(arrow);
+  
   // The sky: a dome that fades into the haze, with stars at night and clouds by day.
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256; const c = cv.getContext('2d'), g = c.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, css(DARK ? mix(BG, '#000000', 0.35) : mix(PALETTE.blue, '#ffffff', 0.35))); g.addColorStop(0.45, css(mix(AIR, DARK ? PALETTE.magenta : '#ffffff', DARK ? 0.14 : 0.3))); g.addColorStop(0.5, css(AIR)); c.fillStyle = g; c.fillRect(0, 0, 1024, 256); const luck = dice(8); c.fillStyle = '#ffffff';
   for (let k = 0; k < (DARK ? 260 : 60); k++) { const x = luck(1024), y = luck(DARK ? 118 : 90); c.globalAlpha = DARK ? 0.2 + luck(60) / 100 : 0.12; if (DARK) c.fillRect(x, y, 2, 1); else { c.beginPath(); c.ellipse(x, y + 20, 30 + luck(50), 4 + luck(7), 0, 0, 7); c.fill(); } }
@@ -30,6 +30,7 @@ function resized() { fitPixels(); }
 
 function reset() {
   race = newRace(entry(own), own, own.grade, FIXED_SEED ? 7 : 1 + Math.floor(random() * 1e9)); if (cityOf !== EVENTS[own.at].seed) { buildTown(race.city); cityOf = EVENTS[own.at].seed; }
+  race.sinks = edge.open ? edge.after : 0;
   for (const v of views.values()) { scene.remove(v); v.traverse(o => { if (o.userData.fused) o.geometry.dispose(); }); } views = new Map(race.cars.map(c => [c, carView(c)]));
   bodies = []; litter = []; sparks = []; rings = []; left = 0; score = race.credits; lastTick = 0; skidAt = 0; for (let i = 0; i < 700; i++) skids.setMatrixAt(i, hide); skids.instanceMatrix.needsUpdate = true; $('perks').replaceChildren(); put_('count', '3');
   layProps(); Object.assign(eye, { x: race.me.x - Math.cos(race.me.angle) * 9, z: race.me.z - Math.sin(race.me.angle) * 9, y: 5, turn: race.me.angle, far: 9 });
@@ -58,7 +59,8 @@ function show_(e) {
   if (e.what === 'perk') { herald(say(`p_${e.perk}`), 2); tell(say(`p_${e.perk}`)); sound(520, 0.1, 'triangle', 1040, 0.18); setTimeout(() => sound(780, 0.12, 'triangle', 1560, 0.16), 90); }
   if (e.what === 'lap' && e.n < race.laps) { const text = say('lapNow', { n: e.n + 1, of: race.laps }); herald(text, 2.4); urge(text); sound(660, 0.2, 'square', 990, 0.12); } if (e.what === 'gate') sound(880, 0.07, 'triangle', 1180, 0.1);
   if (e.what === 'jump' && e.mine) sound(200, 0.4, 'triangle', 500, 0.1); if (e.what === 'land' && e.mine) { noise(0.15, 0.35, 300); if (!calm()) shake = 0.2; }
-  if (e.what === 'rebuilt' && e.paid) { herald(say('rebuilt', { n: REBUILD }), 3); urge(say('rebuilt', { n: REBUILD })); score = race.credits; } if (e.what === 'tow') { herald(say('towed', { n: TOW })); score = race.credits; }
+  if (e.what === 'rebuilt' && e.paid) { herald(say('rebuilt', { n: REBUILD }), 3); urge(say('rebuilt', { n: REBUILD })); score = race.credits; } if (e.what === 'splash') { spray(e.x, 0.2, e.z, 26, C4, 6, 0.9, 0.5); const k = loud(e); if (k > 0) { noise(0.5, 0.5 * k, 700); sound(180, 0.4, 'sine', 60, 0.2 * k); } }
+  if (e.what === 'overboard' && e.mine) { herald(say('overboard', { n: e.seconds }), Math.min(e.seconds, 3)); urge(say('overboard', { n: e.seconds })); } if (e.what === 'ashore' && e.mine) sound(420, 0.2, 'triangle', 640, 0.12); if (e.what === 'tow') { herald(say('towed', { n: TOW })); score = race.credits; }
   if (e.what === 'over') finish();
 }
 function finish() {
@@ -105,9 +107,9 @@ function draw(dt) {
     v.rotation.set(v.lean, -c.angle, v.dip, 'YXZ'); if (going) for (const w_ of v.wheels) w_.rotation.z -= ahead(c) * dt / 0.36; dent(v, c.dents); if (v.spikes) v.spikes.visible = !!race.perks.spikes; if (c.wreck && !v.burnt) { v.burnt = true; v.traverse(o => { if (o.isMesh) o.material = scorched; }); }
   }
   // The camera: behind the car and a little late, further back when fast, never inside a house. On the title it circles.
-  const fast = speedOf(me); if (state === 'title' || (state === 'form' && race.count === 3)) { eye.turn += dt * (calm() ? 0 : 0.12); eye.far = 8.5; eye.y = 3.2; } else { const back = isHeld('down') && ahead(me) < -4 ? Math.PI : 0, off = Math.atan2(Math.sin(me.angle + back - eye.turn), Math.cos(me.angle + back - eye.turn)); eye.turn += off * (1 - Math.exp(-(back ? 3 : 4.5) * dt)); eye.far = ease(eye.far, [7.2, 11, 5.4][view] + fast * 0.05, 4); eye.y = ease(eye.y, [2.9, 7, 1.9][view] + me.y * 0.6 + fast * 0.012, 4); }
+  const fast = speedOf(me); if (state === 'title' || (state === 'form' && race.count === 3)) { eye.turn += dt * (calm() ? 0 : 0.12); eye.far = 8.5; eye.y = 3.2; } else { const back = isHeld('down') && ahead(me) < -4 ? Math.PI : 0, off = Math.atan2(Math.sin(me.angle + back - eye.turn), Math.cos(me.angle + back - eye.turn)); eye.turn += off * (1 - Math.exp(-(back ? 3 : 4.5) * dt)); eye.far = ease(eye.far, [7.2, 11, 5.4][view] + fast * 0.05, 4); eye.y = ease(eye.y, [2.9, 7, 1.9][view] + Math.max(0, me.y) * 0.6 + fast * 0.012, 4); }
   let far = eye.far; const cx = me.x + me.vx * ahead_, cz = me.z + me.vz * ahead_; for (let d = 2; d < eye.far; d += 0.5) { const t = tileAt(race.city, cx - Math.cos(eye.turn) * (d + 0.7), cz - Math.sin(eye.turn) * (d + 0.7)); if (t === BUILDING) { far = Math.max(2.4, d - 0.3); break; } }
-  eye.room = Math.min(far, ease(eye.room ?? far, far, 6)); camera.position.set(cx - Math.cos(eye.turn) * eye.room, eye.y + (eye.far - eye.room) * 0.35, cz - Math.sin(eye.turn) * eye.room); camera.lookAt(cx + Math.cos(eye.turn) * 5, 1.1 + me.y * 0.8, cz + Math.sin(eye.turn) * 5); const fov = 62 + (calm() ? 0 : clamp(fast - 14, 0, 26) * 0.6 + (race.perks.turbo ? 8 : 0)); if (Math.abs(camera.fov - fov) > 0.1) { camera.fov = ease(camera.fov, fov, 4); camera.updateProjectionMatrix(); }
+  eye.room = Math.min(far, ease(eye.room ?? far, far, 6)); camera.position.set(cx - Math.cos(eye.turn) * eye.room, eye.y + (eye.far - eye.room) * 0.35, cz - Math.sin(eye.turn) * eye.room); camera.lookAt(cx + Math.cos(eye.turn) * 5, 1.1 + Math.max(-1, me.y) * 0.8, cz + Math.sin(eye.turn) * 5); const fov = 62 + (calm() ? 0 : clamp(fast - 14, 0, 26) * 0.6 + (race.perks.turbo ? 8 : 0)); if (Math.abs(camera.fov - fov) > 0.1) { camera.fov = ease(camera.fov, fov, 4); camera.updateProjectionMatrix(); }
   const mx = cx + Math.cos(eye.turn) * 34, mz = cz + Math.sin(eye.turn) * 34; sun.position.set(mx - 40, 78, mz + 34); sun.target.position.set(mx, 0, mz);
   sky.position.copy(camera.position); drawPeople(dt, race, camera.position, going);
   // Broken things fly off as one, turning as they go, and stay where they come to rest.
@@ -115,8 +117,16 @@ function draw(dt) {
   let n = 0; for (const b of race.blood) for (let k = 0; k < 6 && own.blood < 2; k++) { const r = Math.min(1, (race.time - b.at) * 2 + 0.2), a = b.x * 9 + k * 2.2, d = k ? 0.6 + k * 0.24 : 0; blots.setMatrixAt(n, place(b.x + Math.cos(a) * d * r, 0.03 + n * 0.00005, b.z + Math.sin(a) * d * r, 0, (k ? 0.5 - k * 0.05 : 1) * r)); blots.setColorAt(n++, GORE[own.blood]); } blots.count = n; blots.instanceMatrix.needsUpdate = blots.instanceColor.needsUpdate = true;
   n = 0; for (const b of race.barrels) { const y = b.back ? -5 : 1 + (calm() ? 0 : Math.sin(race.time * 3 + b.x) * 0.12); for (const [dy, h, r, color] of [[0, 1.3, 1, PALETTE.magenta], [0.35, 0.16, 1.06, '#ffffff'], [-0.35, 0.16, 1.06, '#ffffff']]) { barrelViews.setMatrixAt(n, place(b.x, y + dy, b.z, 0, r, h, r)); barrelViews.setColorAt(n++, TINT.set(color)); } } barrelViews.count = n; barrelViews.instanceMatrix.needsUpdate = barrelViews.instanceColor.needsUpdate = true;
   if (going) for (const s of sparks) { s.t += dt; s.x += s.vx * dt; s.y = Math.max(0.05, s.y + s.vy * dt); s.z += s.vz * dt; s.vy -= (s.color === C3 ? -1 : 11) * dt; } sparks = sparks.filter(s => s.t < s.life); sparks.forEach((s, k) => { puffs.setMatrixAt(k, place(s.x, s.y, s.z, s.t * 5, s.size * (1 - s.t / s.life * 0.7))); puffs.setColorAt(k, s.color); }); puffs.count = sparks.length; puffs.instanceMatrix.needsUpdate = puffs.instanceColor.needsUpdate = true;
-  const gate = crossing(race.city, race.path[me.next]); gateView.visible = arrow.visible = going; gateView.position.set(gate.x, 0, gate.z); arrow.position.set(cx + Math.cos(eye.turn) * 2, 3.3 + me.y, cz + Math.sin(eye.turn) * 2); arrow.rotation.y = -Math.atan2(gate.z - me.z, gate.x - me.x);
+  const gate = crossing(race.city, race.path[me.next]); gateView.visible = going; gateView.position.set(gate.x, 0, gate.z); if (going) pointer_(gate, dt);
   dials(going); purr(); drums();
+}
+// The way to the next gate: a flat arrow that turns with every degree and grows a green ring once the car points at it.
+// Its stripes run the faster the nearer the gate is. Up is where the camera looks, as on the map.
+const way_ = { turn: 0, run: 0 }, turned_ = a => Math.atan2(Math.sin(a), Math.cos(a));
+function pointer_(gate, dt) {
+  const { me } = race, to = Math.atan2(gate.z - me.z, gate.x - me.x), far = Math.hypot(gate.x - me.x, gate.z - me.z), true_ = Math.abs(turned_(to - me.angle)) < 0.1;
+  way_.turn += turned_(to - eye.turn - way_.turn) * (1 - Math.exp(-18 * dt)); if (!calm()) way_.run = (way_.run + dt * clamp(70 / Math.max(far, 1), 0.7, 4)) % 1;
+  $('way-turn').setAttribute('transform', `rotate(${(way_.turn * 180 / Math.PI).toFixed(1)})`); $('way-run').setAttribute('transform', `translate(0 ${(-way_.run * 20).toFixed(1)})`); $('way').classList.toggle('true', true_); put_('way-far', say('metres', { n: Math.round(far / 5) * 5 }));
 }
 function dials(going) {
   if (!going) return; const { me } = race, s = Math.ceil(race.clock); put_('clock', `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`); $('clock').classList.toggle('late', s <= 10);
@@ -150,4 +160,9 @@ function screenInput(code) {
   const by = ACTIONS.left.includes(code) ? -1 : ACTIONS.right.includes(code) ? 1 : 0; if (by) { choose(own, by); changed(true); return true; }
   const up = ACTIONS.up.includes(code) ? 1 : ACTIONS.down.includes(code) ? -1 : 0; if (up) { own.grade = clamp(own.grade + up, 0, 2); changed(); urge(say(`g${own.grade}`)); return true; } return false;
 }
-function gameOptions(setting) { setting(say('optBlood'), [say('blood0'), say('blood1'), say('blood2')], own.blood, n => { own.blood = n; keepCareer(); }); }
+// What the player wants at the water's edge: a wall nobody sees, or an open edge and how many seconds later a car is back.
+const SINKS = [1, 2, 3, 5], edge = { open: false, after: 2 }; { const kept = saved.get('edge', null); if (typeof kept?.open === 'boolean') edge.open = kept.open; if (SINKS.includes(kept?.after)) edge.after = kept.after; }
+function setEdge(more) { Object.assign(edge, more); saved.set('edge', edge); race.sinks = edge.open ? edge.after : 0; }
+function gameOptions(setting) {
+  setting(say('optEdge'), [say('edgeWall'), say('edgeOpen')], edge.open ? 1 : 0, n => setEdge({ open: n === 1 })); setting(say('optAfter'), SINKS.map(n => say('secs', { n })), SINKS.indexOf(edge.after), n => setEdge({ after: SINKS[n] }));
+  setting(say('optBlood'), [say('blood0'), say('blood1'), say('blood2')], own.blood, n => { own.blood = n; keepCareer(); }); }

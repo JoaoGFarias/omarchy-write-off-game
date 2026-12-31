@@ -38,6 +38,10 @@ It then appears in Game Vibes as **Write-Off**. To remove it: `omarchy games vib
 | Esc or P | Pause, resume, or go back to the list |
 | M | Sound on or off |
 
+The flat arrow under the clock points to the next gate, to the degree: it turns green when the car points at it, and its stripes run faster as the gate comes near.
+
+In the options (`O`) the water around the city can be opened. It is an invisible wall at first; opened, a car that goes over the edge falls in, sinks, and is back on the road after 1, 2, 3 or 5 seconds, at no charge. The rivals fall in too.
+
 With a gamepad, the stick or the cross steers and the triggers drive. A is the handbrake, X repairs, Y calls for a tow, the right bumper changes the view, Start pauses. On the title, pause, end and options screens the stick or the cross goes from button to button, A presses and B goes back.
 
 One HTML file drawn with three.js, with nothing to download. It follows your Omarchy theme: a city by day in a light theme, by night in a dark one.

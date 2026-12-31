@@ -1,6 +1,6 @@
 // A race: five rivals, a crowd, a clock, and three ways to win: finish the laps, wreck every rival, or clear the streets.
 // No drawing in here. What happens is told through r.events. build.mjs puts this file into index.html without `import` lines and the word `export`.
-import { PAVEMENT, WAYS, buildCity, crossing, dice, nearestCrossing, onward, route, tileAt } from './city.js';
+import { BUILDING, PAVEMENT, WATER, WAYS, buildCity, crossing, dice, nearestCrossing, onward, route, tileAt } from './city.js';
 import { CARS, ahead, collide, drive, harm, hitWalls, newCar, spec, speedOf } from './motor.js';
 import { GIRTH, doorstep, dodge, newPerson, scare, stroll, struck, tread } from './crowd.js';
 
@@ -26,12 +26,12 @@ export function lap(city, corners) {
 // event: { seed, corners, laps, people, rivals: [{ name, kind, spite }], clock, skill: how good the rivals' cars are, 1 as they left the works }. own: { parts, credits }.
 export function newRace(event, own, grade, seed) {
   const city = buildCity(event.seed), roll = dice(seed), path = lap(city, event.corners), a = crossing(city, path[0]), b = crossing(city, path[1]), dir = Math.atan2(b.z - a.z, b.x - a.x), cos = Math.cos(dir), sin = Math.sin(dir);
-  const r = { city, roll, path, laps: event.laps, grade, time: 0, count: 3, clock: event.clock * GRADES[grade].clock, credits: own.credits, parts: { ...own.parts }, perks: {}, chain: 0, chained: 0, events: [], over: null, people: [], things: [], ramps: [], barrels: [], blood: [], killed: 0, wrecks: 0, cars: [] };
+  const r = { city, roll, path, laps: event.laps, grade, time: 0, count: 3, clock: event.clock * GRADES[grade].clock, credits: own.credits, parts: { ...own.parts }, perks: {}, chain: 0, chained: 0, sinks: 0, events: [], over: null, people: [], things: [], ramps: [], barrels: [], blood: [], killed: 0, wrecks: 0, cars: [] };
   // The grid: two by two, you at the back.
   const grid = [...event.rivals, null];
   grid.forEach((who, k) => {
     const on = 24 - k * 4, side = k % 2 ? 1.9 : -1.9, car = newCar(who ? who.kind : 'coupe', a.x + cos * on - sin * side, a.z + sin * on + cos * side, dir);
-    Object.assign(car, { name: who?.name ?? null, spite: who?.spite ?? 0, y: 0, vy: 0, next: 1, laps: 0, done: 0, stuck: 0, back: 0, mood: 0, prey: false, home: null, dents: [0, 0, 0, 0] });
+    Object.assign(car, { name: who?.name ?? null, spite: who?.spite ?? 0, y: 0, vy: 0, lost: 0, next: 1, laps: 0, done: 0, stuck: 0, back: 0, mood: 0, prey: false, home: null, dents: [0, 0, 0, 0] });
     if (who) { const k = CARS[who.kind], s = event.skill; car.tune = { ...k, push: k.push * s, top: k.top * (1 + (s - 1) * 0.6), grip: k.grip * s, hp: k.hp * s }; car.hp = car.tune.hp; r.cars.push(car); } else { r.me = car; r.cars.unshift(car); }
   });
   dress(r); retune(r); r.me.hp = spec(r.me).hp;
@@ -122,10 +122,14 @@ function give(r, what, at) {
   tell_(r, 'perk', { perk: what, x: at.x, z: at.z });
   if (what === 'repair') { r.me.hp = spec(r.me).hp; r.me.dents = [0, 0, 0, 0]; } else if (what === 'time') r.clock += 20; else if (what === 'cash') r.credits += 500; else r.perks[what] = PERKS[what];
 }
-// Back onto the nearest street, pointing along the track. For you, it costs a little.
-export function tow(r, car) {
+// Back onto the nearest street, pointing along the track.
+function putBack(r, car) {
   const n = nearestCrossing(r.city, car.x, car.z), c = crossing(r.city, n), to = crossing(r.city, route(r.city, n, r.path[car.next])[1] ?? r.path[(car.next + 1) % r.path.length]);
-  Object.assign(car, { x: c.x, z: c.z, y: 1.2, vy: 0, vx: 0, vz: 0, spin: 0, angle: Math.atan2(to.z - c.z, to.x - c.x), stuck: 0, back: 0, home: null });
+  Object.assign(car, { x: c.x, z: c.z, y: 1.2, vy: 0, vx: 0, vz: 0, spin: 0, angle: Math.atan2(to.z - c.z, to.x - c.x), stuck: 0, back: 0, home: null, lost: 0 });
+}
+// The same by tow truck. For you, it costs a little.
+export function tow(r, car) {
+  putBack(r, car);
   if (car === r.me) { r.credits = Math.max(0, r.credits - TOW); tell_(r, 'tow', {}); }
 }
 
@@ -156,7 +160,18 @@ export function rival(r, car, dt) {
   return { gas: v > pace + 2 ? -1 : v > pace ? 0 : 1, steer: Math.max(-1, Math.min(1, off * 2.4)), hand: false };
 }
 
+// r.sinks: 0 while the water's edge is a wall; otherwise it is open, and a car that goes in is back on the street after that many seconds.
+export const SURFACE = -0.3;
+const solid = t => t === BUILDING, inWater = (r, car) => r.sinks > 0 && car.y <= 0 && tileAt(r.city, car.x, car.z) === WATER;
+// It drops to the water, then goes under slowly, and stops drifting. A wreck stays there.
+function sink(r, car, dt) {
+  const above = car.y > SURFACE; car.vy = above ? car.vy - FALL * dt : -1.2; car.y += car.vy * dt; car.vx *= Math.exp(-1.5 * dt); car.vz *= Math.exp(-1.5 * dt); car.x += car.vx * dt; car.z += car.vz * dt;
+  if (above && car.y <= SURFACE) tell_(r, 'splash', { x: car.x, z: car.z, mine: car === r.me });
+  if (car.wreck) return;
+  car.lost -= dt; if (car.lost <= 0) { putBack(r, car); tell_(r, 'ashore', { x: car.x, z: car.z, mine: car === r.me }); }
+}
 function move(r, car, input, dt) {
+  if (car.lost > 0) { sink(r, car, dt); return; }
   const was = { x: car.x, z: car.z };
   if (car.y > 0) {                                            // in the air: it only flies on, and turns a little
     car.vy -= FALL * dt; car.y += car.vy * dt; car.angle += (car.spin + (input.steer ?? 0) * 0.5) * dt; car.x += car.vx * dt; car.z += car.vz * dt;
@@ -166,7 +181,8 @@ function move(r, car, input, dt) {
     drive(car, { ...input, gas: Math.min(gas, gas * weak) }, dt);           // a battered car pulls less, but brakes as well as ever
     for (const p of r.ramps) { const dx = car.x - p.x, dz = car.z - p.z, along = dx * Math.cos(p.angle) + dz * Math.sin(p.angle), side = dz * Math.cos(p.angle) - dx * Math.sin(p.angle), v = car.vx * Math.cos(p.angle) + car.vz * Math.sin(p.angle); if (Math.abs(along) < 2 && Math.abs(side) < 1.9 && Math.abs(v) > 7) { car.vy = 2 + Math.abs(v) * 0.24; car.y = 0.05; tell_(r, 'jump', { x: car.x, z: car.z, mine: car === r.me }); break; } }
   }
-  const hard = hitWalls(r.city, car);
+  const hard = hitWalls(r.city, car, r.sinks > 0 ? solid : undefined);
+  if (inWater(r, car)) { car.lost = r.sinks; car.vy = 0; tell_(r, 'overboard', { mine: car === r.me, seconds: r.sinks }); return; }
   if (hard > 4) { tell_(r, 'crash', { x: car.x, z: car.z, hard, mine: car === r.me }); damage(r, car, harm(hard) * 0.35, Math.atan2(car.z - was.z, car.x - was.x), null); }
 }
 
@@ -179,7 +195,7 @@ export function tick(r, input, dt) {
   retune(r); const p_ = r.perks, slow = p_.slow ? 0.35 : 1;
   if (input.mend && r.credits > 0 && me.hp < me.tune.hp) { const much = Math.min(35 * dt, me.tune.hp - me.hp, r.credits / MEND); me.hp += much; r.credits = Math.max(0, r.credits - much * MEND); me.dents = me.dents.map(d => Math.max(0, d - dt * 0.8)); }
   if (p_.hops && !me.y && roll(45) === 0) { me.vy = 4 + roll(4); me.y = 0.01; }
-  for (const car of r.cars) { const d = car === me ? dt : dt * slow; move(r, car, car.wreck ? {} : car === me ? input : rival(r, car, d), d); gates(r, car); }
+  for (const car of r.cars) { const d = car === me ? dt : dt * slow; move(r, car, car.wreck || car.lost > 0 ? {} : car === me ? input : rival(r, car, d), d); gates(r, car); }
   // Cars against cars: whoever drives into the other hurts it more than itself.
   for (const [i, a] of r.cars.entries()) for (const b of r.cars.slice(i + 1)) {
     if (Math.abs(a.y - b.y) > 1.2) continue;

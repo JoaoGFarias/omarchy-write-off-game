@@ -70,11 +70,11 @@ export function inWall(city, { x, z, r }, stops = t => t === BUILDING || t === W
   return worst;
 }
 
-// Keeps a car out of walls and water. Returns how hard it hit, in metres a second.
-export function hitWalls(city, car) {
+// Keeps a car out of walls and water, or out of whatever `stops` names. Returns how hard it hit, in metres a second.
+export function hitWalls(city, car, stops) {
   let hard = 0;
   for (let k = 0; k < 3; k++) {
-    const c = circles(car)[k], out = inWall(city, c);
+    const c = circles(car)[k], out = inWall(city, c, stops);
     if (!out) continue;
     const { nx, nz, deep } = out, x = c.x - nx * c.r, z = c.z - nz * c.r;
     car.x += nx * deep; car.z += nz * deep;
