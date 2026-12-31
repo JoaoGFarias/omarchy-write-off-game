@@ -1,52 +1,354 @@
 // ---- The town, painted and built. Which street is where is decided in city.js. --------------------
-const DARK = PALETTE.mode === 'dark', clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, k) => new THREE.Color(a).lerp(new THREE.Color(b), k), BG = PALETTE.background, FG = PALETTE.foreground;
-const C_ = { tar: mix(BG, FG, DARK ? 0.1 : 0.42), slab: mix(BG, FG, DARK ? 0.3 : 0.2), line: mix(BG, FG, DARK ? 0.75 : 0.02), grass: mix(PALETTE.green, BG, DARK ? 0.62 : 0.42), sea: mix(PALETTE.blue, BG, DARK ? 0.62 : 0.35), yard: mix(PALETTE.orange, BG, DARK ? 0.72 : 0.5) }, css = c => `#${c.getHexString()}`;
-const PAINTS = ['red', 'blue', 'green', 'yellow', 'cyan', 'magenta', 'orange'].map(k => mix(PALETTE[k], DARK ? '#ffffff' : '#000000', 0.06)), CLOTHES = [mix(FG, PALETTE.blue, 0.5), mix(BG, FG, 0.35), mix(PALETTE.orange, FG, 0.2), mix(PALETTE.magenta, FG, 0.45)], SKINS = ['#f0c8a4', '#d29b72', '#9a6545', '#5f3d2a'];
-let town = null, mapBase;
-const M4 = new THREE.Matrix4(), Q4 = new THREE.Quaternion(), V3 = new THREE.Vector3(), S3 = new THREE.Vector3(1, 1, 1), UP = new THREE.Vector3(0, 1, 0), TINT = new THREE.Color(), hide = new THREE.Matrix4().makeScale(0, 0, 0);
-const place = (x, y, z, turn = 0, sx = 1, sy = sx, sz = sx) => M4.compose(V3.set(x, y, z), Q4.setFromAxisAngle(UP, -turn), S3.set(sx, sy, sz)), std = (color, more = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, ...more });
+const DARK = PALETTE.mode === 'dark';
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const mix = (a, b, k) => new THREE.Color(a).lerp(new THREE.Color(b), k);
+const BG = PALETTE.background;
+const FG = PALETTE.foreground;
+const C_ = {
+  tar: mix(BG, FG, DARK ? 0.1 : 0.42),
+  slab: mix(BG, FG, DARK ? 0.3 : 0.2),
+  line: mix(BG, FG, DARK ? 0.75 : 0.02),
+  grass: mix(PALETTE.green, BG, DARK ? 0.62 : 0.42),
+  sea: mix(PALETTE.blue, BG, DARK ? 0.62 : 0.35),
+  yard: mix(PALETTE.orange, BG, DARK ? 0.72 : 0.5),
+};
+
+const css = c => `#${c.getHexString()}`;
+const PAINTS = ['red', 'blue', 'green', 'yellow', 'cyan', 'magenta', 'orange'].map(k =>
+  mix(PALETTE[k], DARK ? '#ffffff' : '#000000', 0.06),
+);
+const CLOTHES = [mix(FG, PALETTE.blue, 0.5), mix(BG, FG, 0.35), mix(PALETTE.orange, FG, 0.2), mix(PALETTE.magenta, FG, 0.45)];
+const SKINS = ['#f0c8a4', '#d29b72', '#9a6545', '#5f3d2a'];
+let town = null;
+let mapBase;
+const M4 = new THREE.Matrix4();
+const Q4 = new THREE.Quaternion();
+const V3 = new THREE.Vector3();
+const S3 = new THREE.Vector3(1, 1, 1);
+const UP = new THREE.Vector3(0, 1, 0);
+const TINT = new THREE.Color();
+const hide = new THREE.Matrix4().makeScale(0, 0, 0);
+const place = (x, y, z, turn = 0, sx = 1, sy = sx, sz = sx) =>
+  M4.compose(V3.set(x, y, z), Q4.setFromAxisAngle(UP, -turn), S3.set(sx, sy, sz));
+const std = (color, more = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, ...more });
 
 // The ground, painted once: tar, kerbs, lines, crossings, grass and water.
 function groundPicture(city) {
-  const P = 36, cv = document.createElement('canvas'), c = cv.getContext('2d'); cv.width = W * P; cv.height = H * P; const luck = dice(99);
+  const P = 36;
+  const cv = document.createElement('canvas');
+  const c = cv.getContext('2d');
+  cv.width = W * P;
+  cv.height = H * P;
+  const luck = dice(99);
   const paint = [C_.sea, C_.tar, C_.slab, C_.slab, C_.grass, C_.yard].map(css);
-  for (let r = 0; r < H; r++) for (let k = 0; k < W; k++) { const t = city.tiles[r * W + k]; c.fillStyle = paint[t]; c.fillRect(k * P, r * P, P, P); if (t === PAVEMENT || t === BUILDING) { c.strokeStyle = css(mix(C_.slab, BG, 0.22)); c.lineWidth = 1; for (const d of [0, P / 2]) { c.strokeRect(k * P + d, r * P, P / 2, P / 2); c.strokeRect(k * P + d, r * P + P / 2, P / 2, P / 2); } } else for (let n = 0; n < 16; n++) { c.fillStyle = css(mix(t === ROAD ? C_.tar : t === PARK ? C_.grass : t === YARD ? C_.yard : C_.sea, luck(2) ? FG : BG, 0.09)); c.fillRect(k * P + luck(P), r * P + luck(P), 1 + luck(t === WATER ? 7 : 2), 1 + luck(2)); } }
-  const line = css(C_.line); c.fillStyle = line;
-  for (let n = 0; n < city.xs.length * city.ys.length; n++) for (const way of [0, 1]) {
-    const m = onward(city, n, way); if (m < 0) continue; const a = crossing(city, n), b = crossing(city, m), k = P / TILE, long = (Math.abs(a.x - b.x) + Math.abs(a.z - b.z)) * k;
-    c.save(); c.translate(a.x * k, a.z * k); if (way) c.rotate(Math.PI / 2);
-    c.globalAlpha = 0.75; for (let d = 2.1 * P; d < long - 2.1 * P; d += 40) c.fillRect(d, -1.5, 20, 3);
-    c.globalAlpha = 0.6; for (const d of [1.15 * P, long - 1.75 * P]) for (let s = -1.8 * P / 2 - 1; s < 1.8 * P / 2; s += 12) c.fillRect(d, s, 0.6 * P, 6); c.restore();
-  }
-  c.globalAlpha = 1; c.strokeStyle = css(mix(C_.slab, FG, 0.35)); c.lineWidth = 4;                 // kerbs
-  for (let r = 1; r < H - 1; r++) for (let k = 1; k < W - 1; k++) if (city.tiles[r * W + k] === ROAD) { c.beginPath(); if (city.tiles[r * W + k - 1] !== ROAD) { c.moveTo(k * P, r * P); c.lineTo(k * P, r * P + P); } if (city.tiles[r * W + k + 1] !== ROAD) { c.moveTo(k * P + P, r * P); c.lineTo(k * P + P, r * P + P); } if (city.tiles[r * W - W + k] !== ROAD) { c.moveTo(k * P, r * P); c.lineTo(k * P + P, r * P); } if (city.tiles[r * W + W + k] !== ROAD) { c.moveTo(k * P, r * P + P); c.lineTo(k * P + P, r * P + P); } c.stroke(); }
+  for (let r = 0; r < H; r++)
+    for (let k = 0; k < W; k++) {
+      const t = city.tiles[r * W + k];
+      c.fillStyle = paint[t];
+      c.fillRect(k * P, r * P, P, P);
+      if (t === PAVEMENT || t === BUILDING) {
+        c.strokeStyle = css(mix(C_.slab, BG, 0.22));
+        c.lineWidth = 1;
+        for (const d of [0, P / 2]) {
+          c.strokeRect(k * P + d, r * P, P / 2, P / 2);
+          c.strokeRect(k * P + d, r * P + P / 2, P / 2, P / 2);
+        }
+      } else
+        for (let n = 0; n < 16; n++) {
+          c.fillStyle = css(mix(t === ROAD ? C_.tar : t === PARK ? C_.grass : t === YARD ? C_.yard : C_.sea, luck(2) ? FG : BG, 0.09));
+          c.fillRect(k * P + luck(P), r * P + luck(P), 1 + luck(t === WATER ? 7 : 2), 1 + luck(2));
+        }
+    }
+  const line = css(C_.line);
+  c.fillStyle = line;
+  for (let n = 0; n < city.xs.length * city.ys.length; n++)
+    for (const way of [0, 1]) {
+      const m = onward(city, n, way);
+      if (m < 0) continue;
+      const a = crossing(city, n);
+      const b = crossing(city, m);
+      const k = P / TILE;
+      const long = (Math.abs(a.x - b.x) + Math.abs(a.z - b.z)) * k;
+      c.save();
+      c.translate(a.x * k, a.z * k);
+      if (way) c.rotate(Math.PI / 2);
+      c.globalAlpha = 0.75;
+      for (let d = 2.1 * P; d < long - 2.1 * P; d += 40) c.fillRect(d, -1.5, 20, 3);
+      c.globalAlpha = 0.6;
+      for (const d of [1.15 * P, long - 1.75 * P])
+        for (let s = (-1.8 * P) / 2 - 1; s < (1.8 * P) / 2; s += 12) c.fillRect(d, s, 0.6 * P, 6);
+      c.restore();
+    }
+  c.globalAlpha = 1;
+  c.strokeStyle = css(mix(C_.slab, FG, 0.35));
+  c.lineWidth = 4; // kerbs
+  for (let r = 1; r < H - 1; r++)
+    for (let k = 1; k < W - 1; k++)
+      if (city.tiles[r * W + k] === ROAD) {
+        c.beginPath();
+        if (city.tiles[r * W + k - 1] !== ROAD) {
+          c.moveTo(k * P, r * P);
+          c.lineTo(k * P, r * P + P);
+        }
+        if (city.tiles[r * W + k + 1] !== ROAD) {
+          c.moveTo(k * P + P, r * P);
+          c.lineTo(k * P + P, r * P + P);
+        }
+        if (city.tiles[r * W - W + k] !== ROAD) {
+          c.moveTo(k * P, r * P);
+          c.lineTo(k * P + P, r * P);
+        }
+        if (city.tiles[r * W + W + k] !== ROAD) {
+          c.moveTo(k * P, r * P + P);
+          c.lineTo(k * P + P, r * P + P);
+        }
+        c.stroke();
+      }
   return cv;
 }
-const sidesOf = h => { const x0 = h.x * TILE + 0.3, z0 = h.y * TILE + 0.3, x1 = (h.x + h.w) * TILE - 0.3, z1 = (h.y + h.h) * TILE - 0.3; return [[x0, z1, x1, z1, 0, 1], [x1, z1, x1, z0, 1, 0], [x1, z0, x0, z0, 0, -1], [x0, z0, x0, z1, -1, 0]]; };
+
+const sidesOf = h => {
+  const x0 = h.x * TILE + 0.3;
+  const z0 = h.y * TILE + 0.3;
+  const x1 = (h.x + h.w) * TILE - 0.3;
+  const z1 = (h.y + h.h) * TILE - 0.3;
+  return [
+    [x0, z1, x1, z1, 0, 1],
+    [x1, z1, x1, z0, 1, 0],
+    [x1, z0, x0, z0, 0, -1],
+    [x0, z0, x0, z1, -1, 0],
+  ];
+};
+
 function buildTown(city) {
-  if (town) { scene.remove(town); town.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.emissiveMap?.dispose(); }); }
-  town = new THREE.Group(); scene.add(town); const pic = groundPicture(city), tex = new THREE.CanvasTexture(pic); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; mapBase = pic;
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(W * TILE, H * TILE).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 })); ground.position.set(W * TILE / 2, 0, H * TILE / 2); ground.receiveShadow = true; town.add(ground);
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(W * TILE + 900, H * TILE + 900).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: C_.sea, roughness: 0.95 })); sea.position.set(W * TILE / 2, -0.3, H * TILE / 2); town.add(sea);
-  // Walls with lit windows, all houses in one shape; roofs with a rim, a hut and some pipes.
-  const cv = document.createElement('canvas'), lit = document.createElement('canvas'); for (const q of [cv, lit]) { q.width = q.height = 64; } const a = cv.getContext('2d'), b = lit.getContext('2d'); a.fillStyle = '#ffffff'; a.fillRect(0, 0, 64, 64); b.fillStyle = '#000'; b.fillRect(0, 0, 64, 64); for (let k = 0; k < 4; k++) { const x = 6 + k % 2 * 32, y = 8 + (k >> 1) * 32; a.fillStyle = '#48505f'; a.fillRect(x, y, 20, 17); if (k !== 1) { b.fillStyle = k ? '#8a6a30' : '#ffd27a'; b.fillRect(x, y, 20, 17); } }
-  const wrap = q => { const t = new THREE.CanvasTexture(q); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t; }, pos = [], nor = [], uv = [], col = [], roofs = [], tops = [mix(FG, PALETTE.red, 0.45), mix(FG, PALETTE.blue, 0.45), mix(FG, PALETTE.yellow, 0.35), mix(FG, BG, 0.35)].map(c => c.lerp(new THREE.Color(BG), DARK ? 0.45 : 0.15));
-  for (const h of city.buildings) {
-    const x0 = h.x * TILE + 0.3, z0 = h.y * TILE + 0.3, x1 = (h.x + h.w) * TILE - 0.3, z1 = (h.y + h.h) * TILE - 0.3, up = 5 + h.tall * 3.2, c = tops[h.look]; h.up = up;
-    for (const [ax, az, bx, bz, nx, nz] of sidesOf(h)) { const long = Math.round(Math.hypot(bx - ax, bz - az) / 4), t = Math.max(1, Math.round(up / 4)); for (const [x, y, z, u, v] of [[ax, 0, az, 0, 0], [bx, 0, bz, long, 0], [bx, up, bz, long, t], [ax, 0, az, 0, 0], [bx, up, bz, long, t], [ax, up, az, 0, t]]) { pos.push(x, y, z); nor.push(nx, 0, nz); uv.push(u, v); col.push(c.r, c.g, c.b); } }
-    roofs.push([(x0 + x1) / 2, up, (z0 + z1) / 2, x1 - x0, 0.3, z1 - z0, c, 1], [(x0 + x1) / 2, up + 0.25, (z0 + z1) / 2, x1 - x0 - 0.8, 0.3, z1 - z0 - 0.8, c, 0.72]); if (h.w > 2 && h.h > 1) roofs.push([x0 + 2.6, up + 1, z0 + 2.4, 2.4, 1.6, 2, c, 1.15]); if (h.w * h.h > 7) for (const d of [0, 1.6]) roofs.push([x1 - 2 - d, up + 0.7, z1 - 2.2, 1.1, 0.9, 1.6, c, 0.95]);
+  if (town) {
+    scene.remove(town);
+    town.traverse(o => {
+      o.geometry?.dispose();
+      o.material?.map?.dispose();
+      o.material?.emissiveMap?.dispose();
+    });
   }
-  const walls = new THREE.BufferGeometry(); for (const [k, list, n] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['color', col, 3]]) walls.setAttribute(k, new THREE.Float32BufferAttribute(list, n));
+  town = new THREE.Group();
+  scene.add(town);
+  const pic = groundPicture(city);
+  const tex = new THREE.CanvasTexture(pic);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  mapBase = pic;
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(W * TILE, H * TILE).rotateX(-Math.PI / 2),
+    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 }),
+  );
+  ground.position.set((W * TILE) / 2, 0, (H * TILE) / 2);
+  ground.receiveShadow = true;
+  town.add(ground);
+  const sea = new THREE.Mesh(
+    new THREE.PlaneGeometry(W * TILE + 900, H * TILE + 900).rotateX(-Math.PI / 2),
+    new THREE.MeshStandardMaterial({ color: C_.sea, roughness: 0.95 }),
+  );
+  sea.position.set((W * TILE) / 2, -0.3, (H * TILE) / 2);
+  town.add(sea);
+  // Walls with lit windows, all houses in one shape; roofs with a rim, a hut and some pipes.
+  const cv = document.createElement('canvas');
+  const lit = document.createElement('canvas');
+  for (const q of [cv, lit]) {
+    q.width = q.height = 64;
+  }
+  const a = cv.getContext('2d');
+  const b = lit.getContext('2d');
+  a.fillStyle = '#ffffff';
+  a.fillRect(0, 0, 64, 64);
+  b.fillStyle = '#000';
+  b.fillRect(0, 0, 64, 64);
+  for (let k = 0; k < 4; k++) {
+    const x = 6 + (k % 2) * 32;
+    const y = 8 + (k >> 1) * 32;
+    a.fillStyle = '#48505f';
+    a.fillRect(x, y, 20, 17);
+    if (k !== 1) {
+      b.fillStyle = k ? '#8a6a30' : '#ffd27a';
+      b.fillRect(x, y, 20, 17);
+    }
+  }
+  const wrap = q => {
+    const t = new THREE.CanvasTexture(q);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  const pos = [];
+  const nor = [];
+  const uv = [];
+  const col = [];
+  const roofs = [];
+  const tops = [mix(FG, PALETTE.red, 0.45), mix(FG, PALETTE.blue, 0.45), mix(FG, PALETTE.yellow, 0.35), mix(FG, BG, 0.35)].map(c =>
+    c.lerp(new THREE.Color(BG), DARK ? 0.45 : 0.15),
+  );
+  for (const h of city.buildings) {
+    const x0 = h.x * TILE + 0.3;
+    const z0 = h.y * TILE + 0.3;
+    const x1 = (h.x + h.w) * TILE - 0.3;
+    const z1 = (h.y + h.h) * TILE - 0.3;
+    const up = 5 + h.tall * 3.2;
+    const c = tops[h.look];
+    h.up = up;
+    for (const [ax, az, bx, bz, nx, nz] of sidesOf(h)) {
+      const long = Math.round(Math.hypot(bx - ax, bz - az) / 4);
+      const t = Math.max(1, Math.round(up / 4));
+      for (const [x, y, z, u, v] of [
+        [ax, 0, az, 0, 0],
+        [bx, 0, bz, long, 0],
+        [bx, up, bz, long, t],
+        [ax, 0, az, 0, 0],
+        [bx, up, bz, long, t],
+        [ax, up, az, 0, t],
+      ]) {
+        pos.push(x, y, z);
+        nor.push(nx, 0, nz);
+        uv.push(u, v);
+        col.push(c.r, c.g, c.b);
+      }
+    }
+    roofs.push(
+      [(x0 + x1) / 2, up, (z0 + z1) / 2, x1 - x0, 0.3, z1 - z0, c, 1],
+      [(x0 + x1) / 2, up + 0.25, (z0 + z1) / 2, x1 - x0 - 0.8, 0.3, z1 - z0 - 0.8, c, 0.72],
+    );
+    if (h.w > 2 && h.h > 1) roofs.push([x0 + 2.6, up + 1, z0 + 2.4, 2.4, 1.6, 2, c, 1.15]);
+    if (h.w * h.h > 7) for (const d of [0, 1.6]) roofs.push([x1 - 2 - d, up + 0.7, z1 - 2.2, 1.1, 0.9, 1.6, c, 0.95]);
+  }
+  const walls = new THREE.BufferGeometry();
+  for (const [k, list, n] of [
+    ['position', pos, 3],
+    ['normal', nor, 3],
+    ['uv', uv, 2],
+    ['color', col, 3],
+  ])
+    walls.setAttribute(k, new THREE.Float32BufferAttribute(list, n));
   // Shops along the ground floor: a front of glass, a door, a coloured awning. Four kinds side by side in one picture.
-  const front = document.createElement('canvas'), glow = document.createElement('canvas'); front.width = glow.width = 1024; front.height = glow.height = 128; const f = front.getContext('2d'), h_ = glow.getContext('2d'); h_.fillStyle = '#000'; h_.fillRect(0, 0, 1024, 128);
-  ['red', 'green', 'blue', 'yellow', 'magenta', 'cyan', 'orange', 'red'].forEach((k, n) => { const x = n * 128, hue = mix(PALETTE[k], BG, DARK ? 0.25 : 0.05); f.fillStyle = css(mix(BG, FG, DARK ? 0.22 : 0.5)); f.fillRect(x, 0, 128, 128); f.fillStyle = css(mix(BG, PALETTE.blue, 0.3)); f.fillRect(x + 8, 46, 74, 58); f.fillRect(x + 92, 46, 28, 80); if (n % 3) { h_.fillStyle = n % 2 ? '#e8b864' : '#9fc4d8'; h_.fillRect(x + 8, 46, 74, 58); h_.fillRect(x + 95, 50, 22, 40); } for (let s = 0; s < 8; s++) { f.fillStyle = s % 2 ? '#f6efe2' : css(hue); f.fillRect(x + s * 16, 26, 16, 18); } f.fillStyle = css(hue); f.fillRect(x, 6, 128, 20); f.fillStyle = '#f6efe2'; for (let s = 0, w_ = 14 + n * 5 % 11; s < 5; s++) f.fillRect(x + 16 + s * (w_ + 5), 11, w_ - s % 2 * 5, 9); });
-  const sp = [], sn = [], su = []; for (const h of city.buildings) for (const [ax, az, bx, bz, nx, nz] of sidesOf(h)) { const from = (h.x * 3 + h.y * 5 + nx * 2) & 7, k = Math.round(Math.hypot(bx - ax, bz - az) / 4) / 8, u = from / 8; for (const [x, y, z, a_, b_] of [[ax, 0, az, u, 0], [bx, 0, bz, u + k, 0], [bx, 3.9, bz, u + k, 1], [ax, 0, az, u, 0], [bx, 3.9, bz, u + k, 1], [ax, 3.9, az, u, 1]]) { sp.push(x + nx * 0.06, y, z + nz * 0.06); sn.push(nx, 0, nz); su.push(a_, b_); } }
-  const shops = new THREE.BufferGeometry(); for (const [k, list, n] of [['position', sp, 3], ['normal', sn, 3], ['uv', su, 2]]) shops.setAttribute(k, new THREE.Float32BufferAttribute(list, n)); const shopMesh = new THREE.Mesh(shops, new THREE.MeshStandardMaterial({ map: wrap(front), emissiveMap: wrap(glow), emissive: '#ffffff', emissiveIntensity: DARK ? 0.75 : 0, roughness: 0.6 })); shopMesh.receiveShadow = true; town.add(shopMesh);
-  const wallsMesh = new THREE.Mesh(walls, new THREE.MeshStandardMaterial({ map: wrap(cv), emissiveMap: wrap(lit), emissive: '#ffffff', emissiveIntensity: DARK ? 0.7 : 0, vertexColors: true, roughness: 0.9 })); wallsMesh.castShadow = wallsMesh.receiveShadow = true; town.add(wallsMesh);
-  const many = (geometry, material, list, cast = true) => { const mesh = new THREE.InstancedMesh(geometry, material, Math.max(1, list.length)); mesh.count = list.length; list.forEach(([x, y, z, sx, sy, sz, color, k = 1], n) => { mesh.setMatrixAt(n, place(x, y, z, 0, sx, sy, sz)); mesh.setColorAt(n, TINT.copy(color).multiplyScalar(k)); }); mesh.castShadow = cast; mesh.receiveShadow = true; mesh.frustumCulled = false; town.add(mesh); return mesh; }, box = new THREE.BoxGeometry(1, 1, 1);
+  const front = document.createElement('canvas');
+  const glow = document.createElement('canvas');
+  front.width = glow.width = 1024;
+  front.height = glow.height = 128;
+  const f = front.getContext('2d');
+  const h_ = glow.getContext('2d');
+  h_.fillStyle = '#000';
+  h_.fillRect(0, 0, 1024, 128);
+  ['red', 'green', 'blue', 'yellow', 'magenta', 'cyan', 'orange', 'red'].forEach((k, n) => {
+    const x = n * 128;
+    const hue = mix(PALETTE[k], BG, DARK ? 0.25 : 0.05);
+    f.fillStyle = css(mix(BG, FG, DARK ? 0.22 : 0.5));
+    f.fillRect(x, 0, 128, 128);
+    f.fillStyle = css(mix(BG, PALETTE.blue, 0.3));
+    f.fillRect(x + 8, 46, 74, 58);
+    f.fillRect(x + 92, 46, 28, 80);
+    if (n % 3) {
+      h_.fillStyle = n % 2 ? '#e8b864' : '#9fc4d8';
+      h_.fillRect(x + 8, 46, 74, 58);
+      h_.fillRect(x + 95, 50, 22, 40);
+    }
+    for (let s = 0; s < 8; s++) {
+      f.fillStyle = s % 2 ? '#f6efe2' : css(hue);
+      f.fillRect(x + s * 16, 26, 16, 18);
+    }
+    f.fillStyle = css(hue);
+    f.fillRect(x, 6, 128, 20);
+    f.fillStyle = '#f6efe2';
+    for (let s = 0, w_ = 14 + ((n * 5) % 11); s < 5; s++) f.fillRect(x + 16 + s * (w_ + 5), 11, w_ - (s % 2) * 5, 9);
+  });
+  const sp = [];
+  const sn = [];
+  const su = [];
+  for (const h of city.buildings)
+    for (const [ax, az, bx, bz, nx, nz] of sidesOf(h)) {
+      const from = (h.x * 3 + h.y * 5 + nx * 2) & 7;
+      const k = Math.round(Math.hypot(bx - ax, bz - az) / 4) / 8;
+      const u = from / 8;
+      for (const [x, y, z, a_, b_] of [
+        [ax, 0, az, u, 0],
+        [bx, 0, bz, u + k, 0],
+        [bx, 3.9, bz, u + k, 1],
+        [ax, 0, az, u, 0],
+        [bx, 3.9, bz, u + k, 1],
+        [ax, 3.9, az, u, 1],
+      ]) {
+        sp.push(x + nx * 0.06, y, z + nz * 0.06);
+        sn.push(nx, 0, nz);
+        su.push(a_, b_);
+      }
+    }
+  const shops = new THREE.BufferGeometry();
+  for (const [k, list, n] of [
+    ['position', sp, 3],
+    ['normal', sn, 3],
+    ['uv', su, 2],
+  ])
+    shops.setAttribute(k, new THREE.Float32BufferAttribute(list, n));
+  const shopMesh = new THREE.Mesh(
+    shops,
+    new THREE.MeshStandardMaterial({
+      map: wrap(front),
+      emissiveMap: wrap(glow),
+      emissive: '#ffffff',
+      emissiveIntensity: DARK ? 0.75 : 0,
+      roughness: 0.6,
+    }),
+  );
+  shopMesh.receiveShadow = true;
+  town.add(shopMesh);
+  const wallsMesh = new THREE.Mesh(
+    walls,
+    new THREE.MeshStandardMaterial({
+      map: wrap(cv),
+      emissiveMap: wrap(lit),
+      emissive: '#ffffff',
+      emissiveIntensity: DARK ? 0.7 : 0,
+      vertexColors: true,
+      roughness: 0.9,
+    }),
+  );
+  wallsMesh.castShadow = wallsMesh.receiveShadow = true;
+  town.add(wallsMesh);
+  const many = (geometry, material, list, cast = true) => {
+    const mesh = new THREE.InstancedMesh(geometry, material, Math.max(1, list.length));
+    mesh.count = list.length;
+    list.forEach(([x, y, z, sx, sy, sz, color, k = 1], n) => {
+      mesh.setMatrixAt(n, place(x, y, z, 0, sx, sy, sz));
+      mesh.setColorAt(n, TINT.copy(color).multiplyScalar(k));
+    });
+    mesh.castShadow = cast;
+    mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    town.add(mesh);
+    return mesh;
+  };
+  const box = new THREE.BoxGeometry(1, 1, 1);
   many(box, std('#ffffff'), roofs);
-  const trees = [], trunks = [], luck = dice(5), leaf = [mix(PALETTE.green, BG, 0.25), mix(PALETTE.green, PALETTE.yellow, 0.25), mix(PALETTE.green, BG, 0.4)], lamps = [], glows = [];
-  for (const q of city.blocks) if (q.kind === PARK) for (let k = 0; k < q.w * q.h / 2.4; k++) { const x = (q.x + 0.4 + luck(q.w * 10 - 8) / 10) * TILE, z = (q.y + 0.4 + luck(q.h * 10 - 8) / 10) * TILE, s = 2 + luck(16) / 10; trees.push([x, 3.2, z, s, s, s, leaf[luck(3)]], [x + 0.7, 4.3, z - 0.5, s * 0.62, s * 0.62, s * 0.62, leaf[luck(3)], 1.15]); trunks.push([x, 1, z, 0.35, 2.4, 0.35, mix(PALETTE.orange, BG, 0.6)]); }
-  for (const x of city.xs) for (const z of city.ys) if (tileAt(city, (x - 0.5) * TILE, (z - 0.5) * TILE) === PAVEMENT) { const a_ = (x - 0.25) * TILE, b_ = (z - 0.25) * TILE; lamps.push([a_, 2.4, b_, 0.18, 4.8, 0.18, mix(BG, FG, 0.5)], [a_ + 0.7, 4.8, b_ + 0.7, 1.3, 0.14, 0.3, mix(BG, FG, 0.5)]); glows.push([a_ + 1.2, 4.65, b_ + 1.1, 0.5, 0.16, 0.5, new THREE.Color('#ffe2a0')]); }
-  many(new THREE.IcosahedronGeometry(1, 1), std('#ffffff', { flatShading: true }), trees); many(box, std('#ffffff'), trunks); many(box, std('#ffffff'), lamps); many(box, new THREE.MeshBasicMaterial({ color: DARK ? '#ffffff' : '#c8b890' }), glows, false);
+  const trees = [];
+  const trunks = [];
+  const luck = dice(5);
+  const leaf = [mix(PALETTE.green, BG, 0.25), mix(PALETTE.green, PALETTE.yellow, 0.25), mix(PALETTE.green, BG, 0.4)];
+  const lamps = [];
+  const glows = [];
+  for (const q of city.blocks)
+    if (q.kind === PARK)
+      for (let k = 0; k < (q.w * q.h) / 2.4; k++) {
+        const x = (q.x + 0.4 + luck(q.w * 10 - 8) / 10) * TILE;
+        const z = (q.y + 0.4 + luck(q.h * 10 - 8) / 10) * TILE;
+        const s = 2 + luck(16) / 10;
+        trees.push([x, 3.2, z, s, s, s, leaf[luck(3)]], [x + 0.7, 4.3, z - 0.5, s * 0.62, s * 0.62, s * 0.62, leaf[luck(3)], 1.15]);
+        trunks.push([x, 1, z, 0.35, 2.4, 0.35, mix(PALETTE.orange, BG, 0.6)]);
+      }
+  for (const x of city.xs)
+    for (const z of city.ys)
+      if (tileAt(city, (x - 0.5) * TILE, (z - 0.5) * TILE) === PAVEMENT) {
+        const a_ = (x - 0.25) * TILE;
+        const b_ = (z - 0.25) * TILE;
+        lamps.push([a_, 2.4, b_, 0.18, 4.8, 0.18, mix(BG, FG, 0.5)], [a_ + 0.7, 4.8, b_ + 0.7, 1.3, 0.14, 0.3, mix(BG, FG, 0.5)]);
+        glows.push([a_ + 1.2, 4.65, b_ + 1.1, 0.5, 0.16, 0.5, new THREE.Color('#ffe2a0')]);
+      }
+  many(new THREE.IcosahedronGeometry(1, 1), std('#ffffff', { flatShading: true }), trees);
+  many(box, std('#ffffff'), trunks);
+  many(box, std('#ffffff'), lamps);
+  many(box, new THREE.MeshBasicMaterial({ color: DARK ? '#ffffff' : '#c8b890' }), glows, false);
 }

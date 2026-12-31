@@ -11,6 +11,7 @@
     "mutation": "bash scripts/mutation.sh",
     "record": "RECORD=1 node --test test/whole.test.js",
     "check": "npm test && npm run coverage && npm run mutation",
+    "tidy": "bash scripts/tidy.sh",
     "browser": "bash scripts/browser.sh"
   },
   "mutationParts": 3,
