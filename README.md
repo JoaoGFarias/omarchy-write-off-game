@@ -12,6 +12,14 @@ Race, wreck or run over everything in your way, for [Omarchy](https://omarchy.or
 - Cars dent where they are hit. Repairs cost credits, at any moment. Between races, buy a better engine, armour and ram bar.
 - Three grades, and blood in red, green or none.
 
+## Install
+
+```bash
+omarchy games vibes install https://github.com/JoaoGFarias/omarchy-write-off-game.git
+```
+
+It then appears in Game Vibes as **Write-Off**. To remove it: `omarchy games vibes remove write-off`.
+
 ## Play
 
 | Key | What it does |
@@ -55,6 +63,5 @@ Change the parts in `src/`, then run `npm run build` to put them together into `
 ## Notes
 
 It makes no network requests. Built with Claude Code.
-
 
 Licensed under the [MIT licence](LICENSE). The frame around the game (menus, input, loop) grew out of Omarchy's game template, also under the MIT licence, with its own notice in `LICENSE-omarchy`.
