@@ -1,0 +1,60 @@
+# How it is built
+
+`npm run build` puts the parts named in `src/page.html` together into one `index.html`, without `import` lines and the word `export`. The page loads three.js from the folder above. All names share one scope, and the build fails if two parts use the same one.
+
+## The parts
+
+| File | What it does |
+| --- | --- |
+| `src/city.js` | A city made from a seed: streets, a river with bridges, blocks, parks. Routes between crossings. The seeded dice |
+| `src/motor.js` | How cars drive, slide, hit walls and each other. Their stats |
+| `src/crowd.js` | The people: strolling, fleeing, being hit |
+| `src/race.js` | A race: the grid, the rivals, money, damage, perks, the ways to win. `tick` leaves what happened in `events` |
+| `src/league.js` | The eight races, the drivers, the garage, what a result pays, the saved career |
+| `src/story.js` | Which claim form comes when, and the two endings |
+| `src/town.js`, `cars.js`, `people.js` | The picture of the city, the cars with their dents, the crowd |
+| `src/game.js` | The race on screen: camera, sound, dials, map, garage |
+| `src/forms.js` | The claim forms on screen |
+| `src/words.js` | All texts of this game |
+| `src/page.html` | The page and its styles |
+
+The rules (`city`, `motor`, `crowd`, `race`, `league`, `story`) draw nothing and use seeded dice.
+
+## The shared frame
+
+`src/shared/` holds what the Game Vibes games by this author have in common.
+
+| File | What it does |
+| --- | --- |
+| `kit.js` | What can be tested without a page: picking the language, joining sentences, colour contrast, the log book, lowering sharpness on a slow computer, lines for a screen reader, the gamepad |
+| `binds.js` | Changing keys and gamepad buttons |
+| `base.js` | The 3D renderer and camera, theme colours, saves, language, keys, gamepad, pointer and sound |
+| `aid.js` | Options, the controls screen, screen readers, and what happens when something breaks |
+| `effects.js` | Glow, music and slow motion |
+| `loop.js` | Screens, rounds and the loop: keys, then the game's steps, then the picture |
+| `log.js`, `words.js` | The log, and the texts every game shares |
+
+## State and saves
+
+A race is one object made by `newRace`. It is not saved: leaving a race means starting it again.
+
+Saves are in the browser's storage under `omarchy-game:write-off:`. `career` holds credits, parts, open races, the chosen race, grade, blood colour and the claims file. `edge` holds the water option. `best` holds the most credits. The shared frame keeps language, comfort, sound, keys and a log. A career that does not hold up is replaced by a new one. Adding `?seed=` to the address turns saving of the career off and skips the story.
+
+## Adding content
+
+- **A race**: a line in `EVENTS` in `src/league.js` (seed, corners, laps, people, clock, prize, rivals), and its name `v_<id>` in six languages. The story has a form before and after each of eight races, so `LAST` and the forms in `src/story.js` must follow.
+- **A perk**: an entry in `PERKS` in `src/race.js`, its effect there, and `p_<name>` in six languages.
+- **A car or driver**: `CARS` in `src/motor.js`, `DRIVERS` in `src/league.js`, and a shape in `src/cars.js`.
+- **A form**: `h_`, `k_` and `s_` texts in `src/words.js`. Lines are `label|text`.
+
+## Tests
+
+- `npm test`: checks that `index.html` is up to date, then unit tests. One test lets a computer driver play three whole races and compares them with `test/whole.json`. After a change to the rules on purpose, `npm run record` makes a new one.
+- `npm run coverage`: 100% of lines, branches and functions of the rules and two shared files.
+- `npm run mutation`: changes the rules in small ways and fails if no test notices. Needs Node 24 or newer.
+- `npm run browser`: plays in a headless browser with the scripts in `test-browser/`. It needs `playwright-cli`.
+
+## Known limits
+
+- A race in progress is not saved.
+- The automated driver and browser scripts do not judge how the driving feels.

@@ -12,6 +12,8 @@ Race, wreck or run over everything in your way, for [Omarchy](https://omarchy.or
 - Cars dent where they are hit. Repairs cost credits, at any moment. Between races, buy a better engine, armour and ram bar.
 - Three grades, and blood in red, green or none.
 
+The [story](docs/STORY.md) and the [walkthrough](docs/WALKTHROUGH.md) give everything away. [TECHNICAL.md](docs/TECHNICAL.md) says how it is built.
+
 ## Install
 
 ```bash
