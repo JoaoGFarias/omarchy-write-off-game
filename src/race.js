@@ -209,6 +209,6 @@ export function tick(r, input, dt) {
     t.down = true; const k = Math.max(0.4, 1 - kind.tough / spec(c).heavy * 0.09); c.vx *= k; c.vz *= k; tell_(r, 'broke', { thing: t.what, x: t.x, z: t.z, vx: c.vx, vz: c.vz, mine: c === me });
     if (c === me) earn(r, kind.pay, 0.5, t, {}); if (t.what === 'petrol') blast(r, t.x, t.z, c); break;
   }
-  for (const b of r.barrels) { b.back = Math.max(0, b.back - dt); if (!b.back && !me.y && gap(b, me) < 2.4) { b.back = 30; give(r, b.what, b); b.what = Object.keys(PERKS)[roll(Object.keys(PERKS).length)]; } }
+  for (const b of r.barrels) { b.back = Math.max(0, b.back - dt); if (!b.back && !me.y && within(b, me, 2.4)) { b.back = 30; give(r, b.what, b); b.what = Object.keys(PERKS)[roll(Object.keys(PERKS).length)]; } }
   if (r.cars.every(c => c === me || c.wreck)) end(r, true, 'rivals'); else if (!r.people.length) end(r, true, 'streets'); else if (r.clock <= 0) { r.clock = 0; end(r, false, 'time'); }
 }

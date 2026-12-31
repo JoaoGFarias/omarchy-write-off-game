@@ -190,3 +190,9 @@ test('things and barrels, at their limits', () => {
   assert.ok(breaks(1.5, 9)); assert.ok(!breaks(1.51, 9)); assert.equal(breaks(0, 2.5).mine, true); assert.ok(!breaks(0, 2.49)); assert.equal(breaks(0, 9, 1).mine, false);
 });
 test('a blast dents the side it comes from', () => { for (const [x, side] of [[2, 0], [-2, 2]]) { const r = street(); r.things = [{ what: 'petrol', ...at0(r, x, 0), turn: 0, down: false }]; go(r.me, 5 * x); still(r); assert.deepEqual(r.me.dents.map(d => d > 0), [0, 1, 2, 3].map(k => k === side)); } });
+test('a dent is where the knock came from, whichever way you drive', () => {
+  for (const angle of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+    const r = street(), c = r.cars[1], { me } = r; Object.assign(me, { angle }); Object.assign(c, { x: me.x + Math.cos(angle) * 4, z: me.z + Math.sin(angle) * 4, angle, back: 0 }); go(me, 15); still(r); assert.deepEqual([me, c].map(car => car.dents.map(d => d > 0)), [[true, false, false, false], [false, false, true, false]], `${angle}`);
+  }
+  for (const turn of [1, -1]) { const r = street(); r.me.angle = r.dir + turn * Math.PI / 2; go(r.me, 18); for (let n = 0; n < 90 && !r.events.some(e => e.what === 'crash'); n++) R.tick(r, {}, STEP); assert.deepEqual(r.me.dents.map(d => d > 0), [true, false, false, false], `${turn}`); }
+});
