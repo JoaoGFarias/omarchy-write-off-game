@@ -90,4 +90,4 @@ async () => {
   key('2', 'Digit2');
   out.bought = await until(() => T.own.parts.armour === 1 && T.own.credits === 2400);
   return JSON.stringify({ ok: !errs.length && Object.values(out).every(Boolean), out, errs });
-};
+}

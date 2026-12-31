@@ -209,4 +209,4 @@ async () => {
     localStorage.removeItem('story');
   }
   return JSON.stringify({ ok: !errs.length && Object.values(out).every(Boolean), turn, out, errs: errs.slice(0, 8) });
-};
+}

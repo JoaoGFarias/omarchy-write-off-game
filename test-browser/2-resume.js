@@ -41,4 +41,4 @@ async () => {
   out.all = ran === 8;
   out.forms = forms === 7;
   return JSON.stringify({ ok: !errs.length && Object.values(out).every(Boolean), out, ran, forms, errs });
-};
+}

@@ -85,4 +85,4 @@ async () => {
   out.dry = T.dry();
   T.edge({ open: false, after: 2 });
   return JSON.stringify({ ok: !errs.length && Object.values(out).every(Boolean), out, errs: errs.slice(0, 5) });
-};
+}

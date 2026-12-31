@@ -47,4 +47,4 @@ async () => {
     highest: most,
     errs: errs.slice(0, 8),
   });
-};
+}
