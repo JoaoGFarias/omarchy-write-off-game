@@ -39,6 +39,7 @@ One HTML file drawn with three.js, with nothing to download. It follows your Oma
 - English, Portuguese, Spanish, French, German and Chinese (Simplified). It follows your system, or choose in the options. The translations were made by an AI and no native speaker has checked them yet, so corrections are welcome.
 - Playable by keyboard alone or with a gamepad.
 - Laps, perks, wrecks and the clock's last seconds are read out by screen readers, but driving needs sight. Nobody has tested it with a real screen reader.
+- The race pauses by itself when you turn to another window.
 - Options (O) for less movement and no glow. Less movement is the default if your system asks for it. Text colours are adjusted where a theme would make them hard to read.
 - If something goes wrong, the options have a log to look at or save. It stays on your computer, and leaves out file paths.
 

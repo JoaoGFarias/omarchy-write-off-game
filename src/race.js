@@ -46,7 +46,7 @@ export function newRace(event, own, grade, seed) {
 function dress(r) {
   const { city, roll } = r, kinds = ['lamp', 'lamp', 'bin', 'bin', 'stall', 'booth', 'petrol'];
   for (const n of Array(city.xs.length * city.ys.length).keys()) for (const way of [0, 1]) {
-    const m = onward(city, n, way), [dx, dz] = WAYS[way]; if (m < 0) continue;     // no street here: the river, or the edge
+    const m = onward(city, n, way), [dx, dz] = WAYS[way]; if (m === -1) continue;     // no street here: the river, or the edge
     const a = crossing(city, n), b = crossing(city, m), long = b.x - a.x + b.z - a.z, mid = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
     for (let d = 10; d < long - 8; d += 9) for (const s of [-5.4, 5.4]) {
       const x = a.x + dx * d - dz * s, z = a.z + dz * d + dx * s;

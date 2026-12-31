@@ -189,3 +189,4 @@ test('things and barrels, at their limits', () => {
   const breaks = (y, v, who = 0) => { const r = street(), c = r.cars[who]; Object.assign(c, { x: r.mid.x, z: r.mid.z, angle: 0, y }); if (who) r.me.x -= 30; go(c, v); r.things = [{ what: 'bin', x: r.mid.x + 2, z: r.mid.z, turn: 0, down: false }]; return still(r).find(e => e.what === 'broke'); };
   assert.ok(breaks(1.5, 9)); assert.ok(!breaks(1.51, 9)); assert.equal(breaks(0, 2.5).mine, true); assert.ok(!breaks(0, 2.49)); assert.equal(breaks(0, 9, 1).mine, false);
 });
+test('a blast dents the side it comes from', () => { for (const [x, side] of [[2, 0], [-2, 2]]) { const r = street(); r.things = [{ what: 'petrol', ...at0(r, x, 0), turn: 0, down: false }]; go(r.me, 5 * x); still(r); assert.deepEqual(r.me.dents.map(d => d > 0), [0, 1, 2, 3].map(k => k === side)); } });
