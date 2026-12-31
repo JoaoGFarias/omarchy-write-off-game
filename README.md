@@ -2,7 +2,7 @@
 
 Race, wreck or run over everything in your way, for [Omarchy](https://omarchy.org) Game Vibes. For adults: comic violence and a lot of blood.
 
-![Dented, with a rival close behind](screenshot.png)
+![Dented, beside a rival in worse shape, with the crowd running](screenshot.png)
 
 - Eight races through eight cities, each won in any of three ways: finish the laps, wreck all five rivals, or clear the streets of people.
 - There is a story. You are Dot Crupper, a claims assessor who stamped “WRITE-OFF” on other people's cars for 40 years, until Everlast Mutual sacked her a week before her pension. Your rivals are the claims you refused, and short claim forms before and after each race tell what Everlast is up to. Each form goes away with one key, and the claims file on the title keeps them all.
