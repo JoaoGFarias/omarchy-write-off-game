@@ -14,10 +14,10 @@ const walkable = t => t === PAVEMENT || t === PARK;
 const middle = (col, row) => ({ x: (col + 0.5) * TILE, z: (row + 0.5) * TILE });
 
 // Where to stroll next: on ahead if that can be walked, now and then round a corner, and back only from a dead end.
-export function nextGoal(city, p, roll) {
-  const col = Math.floor(p.x / TILE);
-  const row = Math.floor(p.z / TILE);
-  const facing = ((Math.round(p.angle / (Math.PI / 2)) % 4) + 4) % 4;
+export function nextGoal(city, person, roll) {
+  const col = Math.floor(person.x / TILE);
+  const row = Math.floor(person.z / TILE);
+  const facing = ((Math.round(person.angle / (Math.PI / 2)) % 4) + 4) % 4;
   const free = [];
   for (const turn of [0, 1, 3]) {
     const way = (facing + turn) % 4;
@@ -32,59 +32,59 @@ export function nextGoal(city, p, roll) {
 }
 
 // Frightens someone away from a spot, for that many seconds.
-export function scare(p, x, z, seconds) {
-  if (p.state === 'dead') return;
-  p.angle = Math.atan2(p.z - z, p.x - x);
-  p.state = 'flee';
-  p.clock = Math.max(p.clock, seconds);
-  p.goal = null;
+export function scare(person, x, z, seconds) {
+  if (person.state === 'dead') return;
+  person.angle = Math.atan2(person.z - z, person.x - x);
+  person.state = 'flee';
+  person.clock = Math.max(person.clock, seconds);
+  person.goal = null;
 }
 
 // Moves someone and slides them along whatever is in the way. True if something was.
-export function tread(city, p, dx, dz) {
-  p.x += dx;
-  p.z += dz;
+export function tread(city, person, dx, dz) {
+  person.x += dx;
+  person.z += dz;
   let met = false;
   for (let k = 0; k < 2; k++) {
-    const out = inWall(city, { x: p.x, z: p.z, r: GIRTH });
+    const out = inWall(city, { x: person.x, z: person.z, r: GIRTH });
     if (!out) break;
-    p.x += out.nx * out.deep;
-    p.z += out.nz * out.deep;
+    person.x += out.nx * out.deep;
+    person.z += out.nz * out.deep;
     met = true;
   }
   return met;
 }
 
-export function stroll(city, p, roll, dt) {
-  if (p.state === 'dead') return;
-  const pace = LOOKS[p.look].slow * dt;
-  if (p.state === 'flee') {
-    p.clock -= dt;
-    if (tread(city, p, Math.cos(p.angle) * RUN * pace, Math.sin(p.angle) * RUN * pace))
-      p.angle += (roll(2) ? 1 : -1) * (0.6 + roll(10) / 10);
-    if (p.clock <= 0) {
-      p.state = 'walk';
-      p.clock = 0;
+export function stroll(city, person, roll, dt) {
+  if (person.state === 'dead') return;
+  const pace = LOOKS[person.look].slow * dt;
+  if (person.state === 'flee') {
+    person.clock -= dt;
+    if (tread(city, person, Math.cos(person.angle) * RUN * pace, Math.sin(person.angle) * RUN * pace))
+      person.angle += (roll(2) ? 1 : -1) * (0.6 + roll(10) / 10);
+    if (person.clock <= 0) {
+      person.state = 'walk';
+      person.clock = 0;
     }
     return;
   }
-  p.goal ??= nextGoal(city, p, roll);
-  const dx = p.goal.x - p.x;
-  const dz = p.goal.z - p.z;
+  person.goal ??= nextGoal(city, person, roll);
+  const dx = person.goal.x - person.x;
+  const dz = person.goal.z - person.z;
   const d = Math.hypot(dx, dz);
   if (d < 0.3) {
-    p.goal = null;
+    person.goal = null;
     return;
   }
-  p.angle = Math.atan2(dz, dx);
-  if (tread(city, p, (dx / d) * Math.min(d, STROLL * pace), (dz / d) * Math.min(d, STROLL * pace))) p.goal = null;
+  person.angle = Math.atan2(dz, dx);
+  if (tread(city, person, (dx / d) * Math.min(d, STROLL * pace), (dz / d) * Math.min(d, STROLL * pace))) person.goal = null;
 }
 
 // Whether a car is touching someone: how fast it bears down on them there, or -1 when it isn't touching.
-export function struck(car, p, girth = GIRTH) {
+export function struck(car, person, girth = GIRTH) {
   const { long, wide } = spec(car);
-  const dx = p.x - car.x;
-  const dz = p.z - car.z;
+  const dx = person.x - car.x;
+  const dz = person.z - car.z;
   const cos = Math.cos(car.angle);
   const sin = Math.sin(car.angle);
   const along = dx * cos + dz * sin;
@@ -99,28 +99,28 @@ export function struck(car, p, girth = GIRTH) {
 }
 
 // Someone is about to be run over: a car comes at them fast, within a second or so. They jump aside, across its path.
-export function dodge(car, p) {
+export function dodge(car, person) {
   const v = Math.hypot(car.vx, car.vz);
-  const dx = p.x - car.x;
-  const dz = p.z - car.z;
+  const dx = person.x - car.x;
+  const dz = person.z - car.z;
   const along = (dx * car.vx + dz * car.vz) / (v || 1);
   const side = (dz * car.vx - dx * car.vz) / (v || 1);
   if (v < 5 || along < 0 || along > v * 1.1 || Math.abs(side) > 3) return false;
   const away = Math.atan2(car.vz, car.vx) + ((side < 0 ? -1 : 1) * Math.PI) / 2;
-  p.angle = away;
-  p.state = 'flee';
-  p.clock = Math.max(p.clock, 1.5);
-  p.goal = null;
+  person.angle = away;
+  person.state = 'flee';
+  person.clock = Math.max(person.clock, 1.5);
+  person.goal = null;
   return true;
 }
 
 // Takes health off someone. True if that killed them.
-export function wound(p, much) {
-  if (p.state === 'dead') return false;
-  p.hp -= much;
-  if (p.hp > 0) return false;
-  p.state = 'dead';
-  p.clock = 0;
+export function wound(person, much) {
+  if (person.state === 'dead') return false;
+  person.hp -= much;
+  if (person.hp > 0) return false;
+  person.state = 'dead';
+  person.clock = 0;
   return true;
 }
 

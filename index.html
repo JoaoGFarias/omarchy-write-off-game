@@ -3125,10 +3125,10 @@ const walkable = t => t === PAVEMENT || t === PARK;
 const middle = (col, row) => ({ x: (col + 0.5) * TILE, z: (row + 0.5) * TILE });
 
 // Where to stroll next: on ahead if that can be walked, now and then round a corner, and back only from a dead end.
-function nextGoal(city, p, roll) {
-  const col = Math.floor(p.x / TILE);
-  const row = Math.floor(p.z / TILE);
-  const facing = ((Math.round(p.angle / (Math.PI / 2)) % 4) + 4) % 4;
+function nextGoal(city, person, roll) {
+  const col = Math.floor(person.x / TILE);
+  const row = Math.floor(person.z / TILE);
+  const facing = ((Math.round(person.angle / (Math.PI / 2)) % 4) + 4) % 4;
   const free = [];
   for (const turn of [0, 1, 3]) {
     const way = (facing + turn) % 4;
@@ -3143,59 +3143,59 @@ function nextGoal(city, p, roll) {
 }
 
 // Frightens someone away from a spot, for that many seconds.
-function scare(p, x, z, seconds) {
-  if (p.state === 'dead') return;
-  p.angle = Math.atan2(p.z - z, p.x - x);
-  p.state = 'flee';
-  p.clock = Math.max(p.clock, seconds);
-  p.goal = null;
+function scare(person, x, z, seconds) {
+  if (person.state === 'dead') return;
+  person.angle = Math.atan2(person.z - z, person.x - x);
+  person.state = 'flee';
+  person.clock = Math.max(person.clock, seconds);
+  person.goal = null;
 }
 
 // Moves someone and slides them along whatever is in the way. True if something was.
-function tread(city, p, dx, dz) {
-  p.x += dx;
-  p.z += dz;
+function tread(city, person, dx, dz) {
+  person.x += dx;
+  person.z += dz;
   let met = false;
   for (let k = 0; k < 2; k++) {
-    const out = inWall(city, { x: p.x, z: p.z, r: GIRTH });
+    const out = inWall(city, { x: person.x, z: person.z, r: GIRTH });
     if (!out) break;
-    p.x += out.nx * out.deep;
-    p.z += out.nz * out.deep;
+    person.x += out.nx * out.deep;
+    person.z += out.nz * out.deep;
     met = true;
   }
   return met;
 }
 
-function stroll(city, p, roll, dt) {
-  if (p.state === 'dead') return;
-  const pace = LOOKS[p.look].slow * dt;
-  if (p.state === 'flee') {
-    p.clock -= dt;
-    if (tread(city, p, Math.cos(p.angle) * RUN * pace, Math.sin(p.angle) * RUN * pace))
-      p.angle += (roll(2) ? 1 : -1) * (0.6 + roll(10) / 10);
-    if (p.clock <= 0) {
-      p.state = 'walk';
-      p.clock = 0;
+function stroll(city, person, roll, dt) {
+  if (person.state === 'dead') return;
+  const pace = LOOKS[person.look].slow * dt;
+  if (person.state === 'flee') {
+    person.clock -= dt;
+    if (tread(city, person, Math.cos(person.angle) * RUN * pace, Math.sin(person.angle) * RUN * pace))
+      person.angle += (roll(2) ? 1 : -1) * (0.6 + roll(10) / 10);
+    if (person.clock <= 0) {
+      person.state = 'walk';
+      person.clock = 0;
     }
     return;
   }
-  p.goal ??= nextGoal(city, p, roll);
-  const dx = p.goal.x - p.x;
-  const dz = p.goal.z - p.z;
+  person.goal ??= nextGoal(city, person, roll);
+  const dx = person.goal.x - person.x;
+  const dz = person.goal.z - person.z;
   const d = Math.hypot(dx, dz);
   if (d < 0.3) {
-    p.goal = null;
+    person.goal = null;
     return;
   }
-  p.angle = Math.atan2(dz, dx);
-  if (tread(city, p, (dx / d) * Math.min(d, STROLL * pace), (dz / d) * Math.min(d, STROLL * pace))) p.goal = null;
+  person.angle = Math.atan2(dz, dx);
+  if (tread(city, person, (dx / d) * Math.min(d, STROLL * pace), (dz / d) * Math.min(d, STROLL * pace))) person.goal = null;
 }
 
 // Whether a car is touching someone: how fast it bears down on them there, or -1 when it isn't touching.
-function struck(car, p, girth = GIRTH) {
+function struck(car, person, girth = GIRTH) {
   const { long, wide } = spec(car);
-  const dx = p.x - car.x;
-  const dz = p.z - car.z;
+  const dx = person.x - car.x;
+  const dz = person.z - car.z;
   const cos = Math.cos(car.angle);
   const sin = Math.sin(car.angle);
   const along = dx * cos + dz * sin;
@@ -3210,28 +3210,28 @@ function struck(car, p, girth = GIRTH) {
 }
 
 // Someone is about to be run over: a car comes at them fast, within a second or so. They jump aside, across its path.
-function dodge(car, p) {
+function dodge(car, person) {
   const v = Math.hypot(car.vx, car.vz);
-  const dx = p.x - car.x;
-  const dz = p.z - car.z;
+  const dx = person.x - car.x;
+  const dz = person.z - car.z;
   const along = (dx * car.vx + dz * car.vz) / (v || 1);
   const side = (dz * car.vx - dx * car.vz) / (v || 1);
   if (v < 5 || along < 0 || along > v * 1.1 || Math.abs(side) > 3) return false;
   const away = Math.atan2(car.vz, car.vx) + ((side < 0 ? -1 : 1) * Math.PI) / 2;
-  p.angle = away;
-  p.state = 'flee';
-  p.clock = Math.max(p.clock, 1.5);
-  p.goal = null;
+  person.angle = away;
+  person.state = 'flee';
+  person.clock = Math.max(person.clock, 1.5);
+  person.goal = null;
   return true;
 }
 
 // Takes health off someone. True if that killed them.
-function wound(p, much) {
-  if (p.state === 'dead') return false;
-  p.hp -= much;
-  if (p.hp > 0) return false;
-  p.state = 'dead';
-  p.clock = 0;
+function wound(person, much) {
+  if (person.state === 'dead') return false;
+  person.hp -= much;
+  if (person.hp > 0) return false;
+  person.state = 'dead';
+  person.clock = 0;
   return true;
 }
 
@@ -3248,7 +3248,7 @@ function doorstep(city, x, z, near, far, roll) {
   return null;
 }
 // A race: five rivals, a crowd, a clock, and three ways to win: finish the laps, wreck every rival, or clear the streets.
-// No drawing in here. What happens is told through r.events. build.mjs puts this file into index.html without `import` lines and the word `export`.
+// No drawing in here. What happens is told through race.events. build.mjs puts this file into index.html without `import` lines and the word `export`.
 
 const FALL = 13;
 const CHAIN = 3;
@@ -3293,7 +3293,7 @@ const GRADES = [
 const PARTS = ['engine', 'armour', 'ram']; // what can be bought, each up to TOP times
 const TOP = 4;
 
-const tell_ = (r, what, more) => r.events.push({ what, ...more });
+const tell_ = (race, what, more) => race.events.push({ what, ...more });
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const within = (a, b, far) => gap(a, b) < far;
 const turned = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -3316,7 +3316,7 @@ function newRace(event, own, grade, seed) {
   const dir = Math.atan2(b.z - a.z, b.x - a.x);
   const cos = Math.cos(dir);
   const sin = Math.sin(dir);
-  const r = {
+  const race = {
     city,
     roll,
     path,
@@ -3365,34 +3365,40 @@ function newRace(event, own, grade, seed) {
       dents: [0, 0, 0, 0],
     });
     if (who) {
-      const k = CARS[who.kind];
-      const s = event.skill;
-      car.tune = { ...k, push: k.push * s, top: k.top * (1 + (s - 1) * 0.6), grip: k.grip * s, hp: k.hp * s };
+      const stats = CARS[who.kind];
+      const skill = event.skill;
+      car.tune = {
+        ...stats,
+        push: stats.push * skill,
+        top: stats.top * (1 + (skill - 1) * 0.6),
+        grip: stats.grip * skill,
+        hp: stats.hp * skill,
+      };
       car.hp = car.tune.hp;
-      r.cars.push(car);
+      race.cars.push(car);
     } else {
-      r.me = car;
-      r.cars.unshift(car);
+      race.me = car;
+      race.cars.unshift(car);
     }
   });
-  dress(r);
-  retune(r);
-  r.me.hp = spec(r.me).hp;
-  while (r.people.length < event.people) {
+  dress(race);
+  retune(race);
+  race.me.hp = spec(race.me).hp;
+  while (race.people.length < event.people) {
     // Two in three stand near the track, the others anywhere.
     const n = roll(3) ? path[roll(path.length)] : roll(city.xs.length * city.ys.length);
     const c = crossing(city, n);
     const at = doorstep(city, c.x, c.z, 6, 46, roll);
-    if (at && !within(at, r.me, 25))
-      r.people.push(newPerson(at.x + roll(20) / 10 - 1, at.z + roll(20) / 10 - 1, roll(4), (roll(4) * Math.PI) / 2));
+    if (at && !within(at, race.me, 25))
+      race.people.push(newPerson(at.x + roll(20) / 10 - 1, at.z + roll(20) / 10 - 1, roll(4), (roll(4) * Math.PI) / 2));
   }
-  r.crowd = r.people.length;
-  return r;
+  race.crowd = race.people.length;
+  return race;
 }
 
 // Lamps, bins, stalls and the rest along the pavements; ramps and barrels in the streets.
-function dress(r) {
-  const { city, roll } = r;
+function dress(race) {
+  const { city, roll } = race;
   const kinds = ['lamp', 'lamp', 'bin', 'bin', 'stall', 'booth', 'petrol'];
   for (const n of Array(city.xs.length * city.ys.length).keys())
     for (const way of [0, 1]) {
@@ -3408,13 +3414,13 @@ function dress(r) {
           const x = a.x + dx * d - dz * s;
           const z = a.z + dz * d + dx * s;
           if (roll(5) < 3 && tileAt(city, x, z) === PAVEMENT)
-            r.things.push({ what: kinds[roll(kinds.length)], x, z, turn: roll(628) / 100, down: false });
+            race.things.push({ what: kinds[roll(kinds.length)], x, z, turn: roll(628) / 100, down: false });
         }
       const luck = roll(10);
       const side = roll(2) ? 2 : -2;
-      if (luck < 3 && long > 32) r.ramps.push({ x: mid.x - dz * side, z: mid.z + dx * side, angle: dx ? 0 : Math.PI / 2 });
+      if (luck < 3 && long > 32) race.ramps.push({ x: mid.x - dz * side, z: mid.z + dx * side, angle: dx ? 0 : Math.PI / 2 });
       if (luck > 2)
-        r.barrels.push({
+        race.barrels.push({
           x: mid.x + dx * 7 - dz * side,
           z: mid.z + dz * 7 + dx * side,
           what: Object.keys(PERKS)[roll(Object.keys(PERKS).length)],
@@ -3424,28 +3430,28 @@ function dress(r) {
 }
 
 // Your car as the parts and perks make it.
-function retune(r) {
+function retune(race) {
   const base = CARS.coupe;
-  const { engine, armour, ram } = r.parts;
-  const p = r.perks;
-  r.me.tune = {
+  const { engine, armour, ram } = race.parts;
+  const perks = race.perks;
+  race.me.tune = {
     ...base,
-    push: (base.push + engine * 1.6) * (p.turbo ? 1.7 : 1),
-    top: (base.top + engine * 1.8) * (p.turbo ? 1.35 : 1),
+    push: (base.push + engine * 1.6) * (perks.turbo ? 1.7 : 1),
+    top: (base.top + engine * 1.8) * (perks.turbo ? 1.35 : 1),
     hp: base.hp + armour * 30,
-    grip: base.grip * (p.ice ? 0.14 : 1) + engine * 0.2,
-    heavy: (base.heavy + armour * 0.12 + ram * 0.1) * (p.heavy ? 4 : 1),
-    ram: (1 + ram * 0.35) * (p.spikes ? 3 : 1),
-    bounce: p.bouncy ? 2.3 : 1.25,
+    grip: base.grip * (perks.ice ? 0.14 : 1) + engine * 0.2,
+    heavy: (base.heavy + armour * 0.12 + ram * 0.1) * (perks.heavy ? 4 : 1),
+    ram: (1 + ram * 0.35) * (perks.spikes ? 3 : 1),
+    bounce: perks.bouncy ? 2.3 : 1.25,
   };
 }
 
 const ram = car => car.tune.ram ?? 1;
 // Credits for you, and seconds on the clock.
-function earn(r, pay, seconds, at, more) {
-  r.credits += pay;
-  r.clock += seconds;
-  tell_(r, 'pay', { pay, seconds, x: at.x, z: at.z, ...more });
+function earn(race, pay, seconds, at, more) {
+  race.credits += pay;
+  race.clock += seconds;
+  tell_(race, 'pay', { pay, seconds, x: at.x, z: at.z, ...more });
 }
 
 // The ways you hit someone, each worth more: backwards, sideways, in the air.
@@ -3460,56 +3466,56 @@ function style(car) {
 }
 
 const WORTH = { air: 3, back: 2, side: 1.5 };
-function fell(r, p, car, how) {
-  const at = { x: p.x, z: p.z };
+function fell(race, person, car, how) {
+  const at = { x: person.x, z: person.z };
   const push = how === 'car' ? car : { vx: 0, vz: 0 };
-  r.people.splice(r.people.indexOf(p), 1);
-  r.blood.push({ ...at, at: r.time });
-  if (r.blood.length > 90) r.blood.shift();
-  for (const q of r.people) if (Math.abs(q.x - p.x) < 14 && Math.abs(q.z - p.z) < 14) scare(q, p.x, p.z, 4);
-  const mine = car === r.me;
-  tell_(r, 'fell', { ...at, look: p.look, angle: p.angle, vx: push.vx, vz: push.vz, how, mine });
+  race.people.splice(race.people.indexOf(person), 1);
+  race.blood.push({ ...at, at: race.time });
+  if (race.blood.length > 90) race.blood.shift();
+  for (const q of race.people) if (Math.abs(q.x - person.x) < 14 && Math.abs(q.z - person.z) < 14) scare(q, person.x, person.z, 4);
+  const mine = car === race.me;
+  tell_(race, 'fell', { ...at, look: person.look, angle: person.angle, vx: push.vx, vz: push.vz, how, mine });
   if (!mine) return;
-  r.killed++;
-  r.chain = Math.min(r.chain + 1, 10);
-  r.chained = CHAIN;
+  race.killed++;
+  race.chain = Math.min(race.chain + 1, 10);
+  race.chained = CHAIN;
   const ways = how === 'car' ? style(car) : [];
-  const pay = Math.round(FARES[p.look] * r.chain * ways.reduce((k, w) => k * WORTH[w], 1));
-  earn(r, pay, p.look === 3 ? 3 : 1.5, at, { chain: r.chain, ways, old: p.look === 3 });
+  const pay = Math.round(FARES[person.look] * race.chain * ways.reduce((k, w) => k * WORTH[w], 1));
+  earn(race, pay, person.look === 3 ? 3 : 1.5, at, { chain: race.chain, ways, old: person.look === 3 });
 }
 
 // Takes health off a car, from a direction, by someone. A rival with none left is out of the race; you may be rebuilt, for money.
-function damage(r, car, much, from, by) {
-  if (car !== r.me && by !== r.me) much *= 0.25; // rivals are kinder to each other
+function damage(race, car, much, from, by) {
+  if (car !== race.me && by !== race.me) much *= 0.25; // rivals are kinder to each other
   if (car.wreck) return;
   car.hp = Math.max(0, car.hp - much);
   const side = Math.round((turned(from - car.angle) + 2 * Math.PI) / (Math.PI / 2)) % 4;
   car.dents[side] = Math.min(1, car.dents[side] + much / 45);
   if (car.hp) return;
-  if (car === r.me) {
-    const paid = r.credits >= REBUILD;
-    tell_(r, 'rebuilt', { x: car.x, z: car.z, paid });
+  if (car === race.me) {
+    const paid = race.credits >= REBUILD;
+    tell_(race, 'rebuilt', { x: car.x, z: car.z, paid });
     if (!paid) {
       car.wreck = true;
-      end(r, false, 'writeoff');
+      end(race, false, 'writeoff');
       return;
     }
-    r.credits -= REBUILD;
+    race.credits -= REBUILD;
     car.hp = spec(car).hp;
     car.dents = [0, 0, 0, 0];
     return;
   }
   car.wreck = true;
-  r.wrecks++;
-  tell_(r, 'wreck', { x: car.x, z: car.z, name: car.name, mine: by === r.me });
-  if (by === r.me) earn(r, 1500, 25, car);
+  race.wrecks++;
+  tell_(race, 'wreck', { x: car.x, z: car.z, name: car.name, mine: by === race.me });
+  if (by === race.me) earn(race, 1500, 25, car);
 }
 
-function blast(r, x, z, by) {
+function blast(race, x, z, by) {
   const at = { x, z };
-  tell_(r, 'blast', at);
-  for (const p of [...r.people]) if (within(p, at, 7)) fell(r, p, by, 'blast');
-  for (const c of r.cars)
+  tell_(race, 'blast', at);
+  for (const person of [...race.people]) if (within(person, at, 7)) fell(race, person, by, 'blast');
+  for (const c of race.cars)
     if (within(c, at, 9)) {
       const a = Math.atan2(c.z - z, c.x - x);
       const k = 1 - gap(c, at) / 9;
@@ -3517,59 +3523,59 @@ function blast(r, x, z, by) {
       c.vz += Math.sin(a) * 9 * k;
       c.vy = Math.max(c.vy, 6 * k);
       c.y = Math.max(c.y, 0.01);
-      damage(r, c, 22 * k, Math.atan2(z - c.z, x - c.x), by);
+      damage(race, c, 22 * k, Math.atan2(z - c.z, x - c.x), by);
     }
 }
 
-function end(r, won, how) {
-  if (r.over) return;
-  r.over = { won, how, place: standing(r) };
-  tell_(r, 'over', r.over);
+function end(race, won, how) {
+  if (race.over) return;
+  race.over = { won, how, place: standing(race) };
+  tell_(race, 'over', race.over);
 }
 
 // How far a car has come: laps, then gates, then metres.
-function progress(r, car) {
-  const c = crossing(r.city, r.path[car.next]);
+function progress(race, car) {
+  const c = crossing(race.city, race.path[car.next]);
   return car.done * 1000 - gap(car, c);
 }
 
-function standing(r) {
-  const mine = progress(r, r.me);
-  return 1 + r.cars.filter(c => !c.wreck && progress(r, c) > mine).length;
+function standing(race) {
+  const mine = progress(race, race.me);
+  return 1 + race.cars.filter(c => !c.wreck && progress(race, c) > mine).length;
 }
 
-function gates(r, car) {
-  if (!within(car, crossing(r.city, r.path[car.next]), 9)) return;
+function gates(race, car) {
+  if (!within(car, crossing(race.city, race.path[car.next]), 9)) return;
   car.done++;
-  car.next = (car.next + 1) % r.path.length;
-  if (car === r.me) {
-    r.clock += 1;
-    tell_(r, 'gate', {});
+  car.next = (car.next + 1) % race.path.length;
+  if (car === race.me) {
+    race.clock += 1;
+    tell_(race, 'gate', {});
   }
   if (car.next !== 1) return;
   car.laps++;
-  if (car === r.me) {
-    r.clock += 6;
-    tell_(r, 'lap', { n: car.laps });
-    if (car.laps === r.laps) end(r, true, 'laps');
+  if (car === race.me) {
+    race.clock += 6;
+    tell_(race, 'lap', { n: car.laps });
+    if (car.laps === race.laps) end(race, true, 'laps');
   }
 }
 
-function give(r, what, at) {
-  tell_(r, 'perk', { perk: what, x: at.x, z: at.z });
+function give(race, what, at) {
+  tell_(race, 'perk', { perk: what, x: at.x, z: at.z });
   if (what === 'repair') {
-    r.me.hp = spec(r.me).hp;
-    r.me.dents = [0, 0, 0, 0];
-  } else if (what === 'time') r.clock += 20;
-  else if (what === 'cash') r.credits += 500;
-  else r.perks[what] = PERKS[what];
+    race.me.hp = spec(race.me).hp;
+    race.me.dents = [0, 0, 0, 0];
+  } else if (what === 'time') race.clock += 20;
+  else if (what === 'cash') race.credits += 500;
+  else race.perks[what] = PERKS[what];
 }
 
 // Back onto the nearest street, pointing along the track.
-function putBack(r, car) {
-  const n = nearestCrossing(r.city, car.x, car.z);
-  const c = crossing(r.city, n);
-  const to = crossing(r.city, route(r.city, n, r.path[car.next])[1] ?? r.path[(car.next + 1) % r.path.length]);
+function putBack(race, car) {
+  const n = nearestCrossing(race.city, car.x, car.z);
+  const c = crossing(race.city, n);
+  const to = crossing(race.city, route(race.city, n, race.path[car.next])[1] ?? race.path[(car.next + 1) % race.path.length]);
   Object.assign(car, {
     x: c.x,
     z: c.z,
@@ -3587,63 +3593,64 @@ function putBack(r, car) {
 }
 
 // The same by tow truck. For you, it costs a little.
-function tow(r, car) {
-  putBack(r, car);
-  if (car === r.me) {
-    r.credits = Math.max(0, r.credits - TOW);
-    tell_(r, 'tow', {});
+function tow(race, car) {
+  putBack(race, car);
+  if (car === race.me) {
+    race.credits = Math.max(0, race.credits - TOW);
+    tell_(race, 'tow', {});
   }
 }
 
 // What a rival does: races along the track, and now and then comes for you.
-function rival(r, car, dt) {
-  const { roll, me } = r;
-  const g = GRADES[r.grade];
-  const v = speedOf(car);
+function rival(race, car, dt) {
+  const { roll, me } = race;
+  const level = GRADES[race.grade];
+  const speed = speedOf(car);
   car.mood -= dt;
   if (car.mood <= 0) {
     car.mood = 6 + roll(60) / 10;
-    car.prey = within(car, me, 70) && roll(100) < 100 * Math.min(0.9, g.spite * car.spite);
+    car.prey = within(car, me, 70) && roll(100) < 100 * Math.min(0.9, level.spite * car.spite);
   }
   // Stuck against something: back out for a moment, and if that doesn't help, be towed.
-  car.stuck = v < 1.2 && car.back <= 0 ? car.stuck + dt : Math.max(0, car.stuck - dt * 0.4);
+  car.stuck = speed < 1.2 && car.back <= 0 ? car.stuck + dt : Math.max(0, car.stuck - dt * 0.4);
   if (car.stuck > 1.2) {
     car.back = 1.3;
     car.stuck = 0;
     car.tries = (car.tries ?? 0) + 1;
     if (car.tries > 1) {
       car.tries = 0;
-      tow(r, car);
+      tow(race, car);
     }
   }
-  if (v > 9) car.tries = 0;
+  if (speed > 9) car.tries = 0;
   if (car.back > 0) {
     car.back -= dt;
     return { gas: -1, steer: car.next % 2 ? 1 : -1 };
   }
   let to;
-  let pace = spec(car).top * g.pace;
+  let pace = spec(car).top * level.pace;
   if (car.prey && within(car, me, 45)) to = { x: me.x + me.vx * 0.4, z: me.z + me.vz * 0.4 };
   else {
     // Along the street towards the next gate, looking past it when it is close.
-    const a = crossing(r.city, r.path[(car.next + r.path.length - 1) % r.path.length]);
-    const b = crossing(r.city, r.path[car.next]);
-    const c = crossing(r.city, r.path[(car.next + 1) % r.path.length]);
+    const a = crossing(race.city, race.path[(car.next + race.path.length - 1) % race.path.length]);
+    const b = crossing(race.city, race.path[car.next]);
+    const c = crossing(race.city, race.path[(car.next + 1) % race.path.length]);
     const d = gap(car, b);
     const dx = Math.sign(b.x - a.x);
     const dz = Math.sign(b.z - a.z);
     const bend = (c.x - b.x) * dx + (c.z - b.z) * dz <= 0; // the track doesn't go straight on there
     // Far off the track: it works out a way back once, and follows that street by street.
-    if (!car.home && !within(car, a, gap(a, b) + 14)) car.home = route(r.city, nearestCrossing(r.city, car.x, car.z), r.path[car.next]);
-    if (car.home && within(car, crossing(r.city, car.home[0]), 9)) {
+    if (!car.home && !within(car, a, gap(a, b) + 14))
+      car.home = route(race.city, nearestCrossing(race.city, car.x, car.z), race.path[car.next]);
+    if (car.home && within(car, crossing(race.city, car.home[0]), 9)) {
       car.home.shift();
       if (!car.home.length) car.home = null;
     }
     if (car.home) {
-      to = crossing(r.city, car.home[0]);
+      to = crossing(race.city, car.home[0]);
       pace = Math.min(pace, 14);
     } else {
-      const look = 9 + v * 0.45;
+      const look = 9 + speed * 0.45;
       if (within(car, b, look)) to = b;
       else to = dx ? { x: car.x + dx * look, z: b.z } : { x: b.x, z: car.z + dz * look };
     }
@@ -3651,15 +3658,15 @@ function rival(r, car, dt) {
   }
   const off = turned(Math.atan2(to.z - car.z, to.x - car.x) - car.angle);
   if (Math.abs(off) > 0.6) pace = Math.min(pace, Math.abs(off) > 1.2 ? 5 : 9);
-  return { gas: v > pace + 2 ? -1 : v > pace ? 0 : 1, steer: Math.max(-1, Math.min(1, off * 2.4)), hand: false };
+  return { gas: speed > pace + 2 ? -1 : speed > pace ? 0 : 1, steer: Math.max(-1, Math.min(1, off * 2.4)), hand: false };
 }
 
-// r.sinks: 0 while the water's edge is a wall; otherwise it is open, and a car that goes in is back on the street after that many seconds.
+// race.sinks: 0 while the water's edge is a wall; otherwise it is open, and a car that goes in is back on the street after that many seconds.
 const SURFACE = -0.3;
 const solid = t => t === BUILDING;
-const inWater = (r, car) => r.sinks > 0 && car.y <= 0 && tileAt(r.city, car.x, car.z) === WATER;
+const inWater = (race, car) => race.sinks > 0 && car.y <= 0 && tileAt(race.city, car.x, car.z) === WATER;
 // It drops to the water, then goes under slowly, and stops drifting. A wreck stays there.
-function sink(r, car, dt) {
+function sink(race, car, dt) {
   // Stryker disable EqualityOperator: a falling car never stands exactly at the surface
   const above = car.y > SURFACE;
   car.vy = above ? car.vy - FALL * dt : -1.2;
@@ -3670,19 +3677,19 @@ function sink(r, car, dt) {
   car.z += car.vz * dt;
   // Stryker restore EqualityOperator
   // Stryker disable EqualityOperator: a falling car never stands exactly at the surface
-  if (above && car.y <= SURFACE) tell_(r, 'splash', { x: car.x, z: car.z, mine: car === r.me });
+  if (above && car.y <= SURFACE) tell_(race, 'splash', { x: car.x, z: car.z, mine: car === race.me });
   // Stryker restore EqualityOperator
   if (car.wreck) return;
   car.lost -= dt;
   if (car.lost <= 0) {
-    putBack(r, car);
-    tell_(r, 'ashore', { x: car.x, z: car.z, mine: car === r.me });
+    putBack(race, car);
+    tell_(race, 'ashore', { x: car.x, z: car.z, mine: car === race.me });
   }
 }
 
-function move(r, car, input, dt) {
+function move(race, car, input, dt) {
   if (car.lost > 0) {
-    sink(r, car, dt);
+    sink(race, car, dt);
     return;
   }
   const was = { x: car.x, z: car.z };
@@ -3697,82 +3704,82 @@ function move(r, car, input, dt) {
       const hard = -car.vy;
       car.y = 0;
       car.vy = 0;
-      if (hard > 3) tell_(r, 'land', { x: car.x, z: car.z, hard, mine: car === r.me });
+      if (hard > 3) tell_(race, 'land', { x: car.x, z: car.z, hard, mine: car === race.me });
     }
   } else {
-    const k = spec(car);
-    const weak = 0.6 + (0.4 * car.hp) / k.hp;
+    const stats = spec(car);
+    const weak = 0.6 + (0.4 * car.hp) / stats.hp;
     const gas = input.gas ?? 0;
     drive(car, { ...input, gas: Math.min(gas, gas * weak) }, dt); // a battered car pulls less, but brakes as well as ever
-    for (const p of r.ramps) {
-      const dx = car.x - p.x;
-      const dz = car.z - p.z;
-      const along = dx * Math.cos(p.angle) + dz * Math.sin(p.angle);
-      const side = dz * Math.cos(p.angle) - dx * Math.sin(p.angle);
-      const v = car.vx * Math.cos(p.angle) + car.vz * Math.sin(p.angle);
+    for (const ramp of race.ramps) {
+      const dx = car.x - ramp.x;
+      const dz = car.z - ramp.z;
+      const along = dx * Math.cos(ramp.angle) + dz * Math.sin(ramp.angle);
+      const side = dz * Math.cos(ramp.angle) - dx * Math.sin(ramp.angle);
+      const v = car.vx * Math.cos(ramp.angle) + car.vz * Math.sin(ramp.angle);
       if (Math.abs(along) < 2 && Math.abs(side) < 1.9 && Math.abs(v) > 7) {
         car.vy = 2 + Math.abs(v) * 0.24;
         car.y = 0.05;
-        tell_(r, 'jump', { x: car.x, z: car.z, mine: car === r.me });
+        tell_(race, 'jump', { x: car.x, z: car.z, mine: car === race.me });
         break;
       }
     }
   }
-  const hard = hitWalls(r.city, car, r.sinks > 0 ? solid : undefined);
-  if (inWater(r, car)) {
-    car.lost = r.sinks;
+  const hard = hitWalls(race.city, car, race.sinks > 0 ? solid : undefined);
+  if (inWater(race, car)) {
+    car.lost = race.sinks;
     car.vy = 0;
-    tell_(r, 'overboard', { mine: car === r.me, seconds: r.sinks });
+    tell_(race, 'overboard', { mine: car === race.me, seconds: race.sinks });
     return;
   }
   if (hard > 4) {
-    tell_(r, 'crash', { x: car.x, z: car.z, hard, mine: car === r.me });
-    damage(r, car, harm(hard) * 0.35, Math.atan2(car.z - was.z, car.x - was.x), null);
+    tell_(race, 'crash', { x: car.x, z: car.z, hard, mine: car === race.me });
+    damage(race, car, harm(hard) * 0.35, Math.atan2(car.z - was.z, car.x - was.x), null);
   }
 }
 
 // input: { gas, steer, hand, mend }.
-function tick(r, input, dt) {
-  if (r.over) return;
-  if (r.count > 0) {
-    const was = Math.ceil(r.count);
-    r.count -= dt;
-    if (Math.ceil(r.count) !== was) tell_(r, 'count', { n: Math.max(0, Math.ceil(r.count)) });
+function tick(race, input, dt) {
+  if (race.over) return;
+  if (race.count > 0) {
+    const was = Math.ceil(race.count);
+    race.count -= dt;
+    if (Math.ceil(race.count) !== was) tell_(race, 'count', { n: Math.max(0, Math.ceil(race.count)) });
     return;
   }
-  const { me, city, roll } = r;
-  r.time += dt;
-  r.clock -= dt;
-  r.chained = Math.max(0, r.chained - dt);
-  if (!r.chained) r.chain = 0;
-  for (const k of Object.keys(r.perks)) {
-    r.perks[k] -= dt;
-    if (r.perks[k] <= 0) {
-      delete r.perks[k];
-      tell_(r, 'worn', { perk: k });
+  const { me, city, roll } = race;
+  race.time += dt;
+  race.clock -= dt;
+  race.chained = Math.max(0, race.chained - dt);
+  if (!race.chained) race.chain = 0;
+  for (const k of Object.keys(race.perks)) {
+    race.perks[k] -= dt;
+    if (race.perks[k] <= 0) {
+      delete race.perks[k];
+      tell_(race, 'worn', { perk: k });
     }
   }
-  retune(r);
-  const p_ = r.perks;
-  const slow = p_.slow ? 0.35 : 1;
-  if (input.mend && r.credits > 0 && me.hp < me.tune.hp) {
-    const much = Math.min(35 * dt, me.tune.hp - me.hp, r.credits / MEND);
+  retune(race);
+  const perks = race.perks;
+  const slow = perks.slow ? 0.35 : 1;
+  if (input.mend && race.credits > 0 && me.hp < me.tune.hp) {
+    const much = Math.min(35 * dt, me.tune.hp - me.hp, race.credits / MEND);
     me.hp += much;
-    r.credits = Math.max(0, r.credits - much * MEND);
+    race.credits = Math.max(0, race.credits - much * MEND);
     me.dents = me.dents.map(d => Math.max(0, d - dt * 0.8));
   }
-  if (p_.hops && !me.y && roll(45) === 0) {
+  if (perks.hops && !me.y && roll(45) === 0) {
     me.vy = 4 + roll(4);
     me.y = 0.01;
   }
-  for (const car of r.cars) {
+  for (const car of race.cars) {
     const d = car === me ? dt : dt * slow;
-    move(r, car, car.wreck || car.lost > 0 ? {} : car === me ? input : rival(r, car, d), d);
-    gates(r, car);
+    move(race, car, car.wreck || car.lost > 0 ? {} : car === me ? input : rival(race, car, d), d);
+    gates(race, car);
   }
   // Cars against cars: whoever drives into the other hurts it more than itself.
-  for (const [i, a] of r.cars.entries())
-    for (const b of r.cars.slice(i + 1)) {
+  for (const [i, a] of race.cars.entries())
+    for (const b of race.cars.slice(i + 1)) {
       if (Math.abs(a.y - b.y) > 1.2) continue;
       const to = Math.atan2(b.z - a.z, b.x - a.x);
       const back = Math.atan2(a.z - b.z, a.x - b.x);
@@ -3785,71 +3792,72 @@ function tick(r, input, dt) {
       const first = va >= vb;
       const toB = base * ram(a) * ratio * (first ? 1 : 0.45);
       const toA = (base / ratio) * (first ? 0.45 : 1); // you are always `a`, and only you have a ram
-      tell_(r, 'crash', { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, hard, mine: a === me });
+      tell_(race, 'crash', { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, hard, mine: a === me });
       // Stryker disable EqualityOperator: a measured harm is never exactly 2
-      if (a === me && !b.wreck && toB > 2) earn(r, Math.round(toB * 4), Math.min(2, toB / 15), b, { hit: true });
+      if (a === me && !b.wreck && toB > 2) earn(race, Math.round(toB * 4), Math.min(2, toB / 15), b, { hit: true });
       // Stryker restore EqualityOperator
-      damage(r, a, toA, to, b);
-      damage(r, b, toB, back, a);
+      damage(race, a, toA, to, b);
+      damage(race, b, toB, back, a);
     }
   // People: they walk, jump aside, and don't always make it.
-  for (const p of [...r.people]) {
-    if (!p_.frozen) {
-      if (p.state === 'walk')
-        for (const c of r.cars) if (Math.abs(c.x - p.x) < 26 && Math.abs(c.z - p.z) < 26 && !c.y && roll(100) < 4) dodge(c, p);
-      stroll(city, p, roll, dt * slow * (p_.quick ? 2.2 : 1));
+  for (const person of [...race.people]) {
+    if (!perks.frozen) {
+      if (person.state === 'walk')
+        for (const c of race.cars)
+          if (Math.abs(c.x - person.x) < 26 && Math.abs(c.z - person.z) < 26 && !c.y && roll(100) < 4) dodge(c, person);
+      stroll(city, person, roll, dt * slow * (perks.quick ? 2.2 : 1));
     }
-    const d = gap(p, me);
-    if (p_.magnet && d < 22 && d > 1) tread(city, p, ((me.x - p.x) / d) * 7 * dt, ((me.z - p.z) / d) * 7 * dt);
-    if (p_.shock && d < 8 && roll(12) === 0) {
-      tell_(r, 'zap', { x: p.x, z: p.z });
-      fell(r, p, me, 'zap');
+    const d = gap(person, me);
+    if (perks.magnet && d < 22 && d > 1) tread(city, person, ((me.x - person.x) / d) * 7 * dt, ((me.z - person.z) / d) * 7 * dt);
+    if (perks.shock && d < 8 && roll(12) === 0) {
+      tell_(race, 'zap', { x: person.x, z: person.z });
+      fell(race, person, me, 'zap');
       continue;
     }
-    for (const c of r.cars) {
+    for (const c of race.cars) {
       if (c.y > 1.5) continue;
-      const v = struck(c, p, p_.big ? GIRTH * 1.8 : GIRTH);
+      const v = struck(c, person, perks.big ? GIRTH * 1.8 : GIRTH);
       if (v > 4) {
-        fell(r, p, c, 'car');
+        fell(race, person, c, 'car');
         c.vx *= 0.985;
         c.vz *= 0.985;
         break;
       }
       if (v >= 0) {
-        const far = Math.max(0.01, gap(p, c));
-        tread(city, p, ((p.x - c.x) / far) * 0.12, ((p.z - c.z) / far) * 0.12);
+        const far = Math.max(0.01, gap(person, c));
+        tread(city, person, ((person.x - c.x) / far) * 0.12, ((person.z - c.z) / far) * 0.12);
       }
     }
   }
-  for (const t of r.things)
-    if (!t.down)
-      for (const c of r.cars) {
+  for (const thing of race.things)
+    if (!thing.down)
+      for (const c of race.cars) {
         if (c.y > 1.5) continue;
-        const kind = THINGS[t.what];
-        const v = struck(c, { x: t.x, z: t.z });
+        const kind = THINGS[thing.what];
+        const v = struck(c, { x: thing.x, z: thing.z });
         if (v < 2.5) continue;
-        t.down = true;
+        thing.down = true;
         const k = Math.max(0.4, 1 - (kind.tough / spec(c).heavy) * 0.09);
         c.vx *= k;
         c.vz *= k;
-        tell_(r, 'broke', { thing: t.what, x: t.x, z: t.z, vx: c.vx, vz: c.vz, mine: c === me });
-        if (c === me) earn(r, kind.pay, 0.5, t, {});
-        if (t.what === 'petrol') blast(r, t.x, t.z, c);
+        tell_(race, 'broke', { thing: thing.what, x: thing.x, z: thing.z, vx: c.vx, vz: c.vz, mine: c === me });
+        if (c === me) earn(race, kind.pay, 0.5, thing, {});
+        if (thing.what === 'petrol') blast(race, thing.x, thing.z, c);
         break;
       }
-  for (const b of r.barrels) {
-    b.back = Math.max(0, b.back - dt);
-    if (!b.back && !me.y && within(b, me, 2.4)) {
-      b.back = 30;
-      give(r, b.what, b);
-      b.what = Object.keys(PERKS)[roll(Object.keys(PERKS).length)];
+  for (const barrel of race.barrels) {
+    barrel.back = Math.max(0, barrel.back - dt);
+    if (!barrel.back && !me.y && within(barrel, me, 2.4)) {
+      barrel.back = 30;
+      give(race, barrel.what, barrel);
+      barrel.what = Object.keys(PERKS)[roll(Object.keys(PERKS).length)];
     }
   }
-  if (r.cars.every(c => c === me || c.wreck)) end(r, true, 'rivals');
-  else if (!r.people.length) end(r, true, 'streets');
-  else if (r.clock <= 0) {
-    r.clock = 0;
-    end(r, false, 'time');
+  if (race.cars.every(c => c === me || c.wreck)) end(race, true, 'rivals');
+  else if (!race.people.length) end(race, true, 'streets');
+  else if (race.clock <= 0) {
+    race.clock = 0;
+    end(race, false, 'time');
   }
 }
 // The story: which claim form comes when, which can be read again, and how it ends. No page and no drawing in here; the words are in words.js.
@@ -4294,7 +4302,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const mix = (a, b, k) => new THREE.Color(a).lerp(new THREE.Color(b), k);
 const BG = PALETTE.background;
 const FG = PALETTE.foreground;
-const C_ = {
+const GROUND = {
   tar: mix(BG, FG, DARK ? 0.1 : 0.42),
   slab: mix(BG, FG, DARK ? 0.3 : 0.2),
   line: mix(BG, FG, DARK ? 0.75 : 0.02),
@@ -4324,84 +4332,86 @@ const std = (color, more = {}) => new THREE.MeshStandardMaterial({ color, roughn
 
 // The ground, painted once: tar, kerbs, lines, crossings, grass and water.
 function groundPicture(city) {
-  const P = 36;
-  const cv = document.createElement('canvas');
-  const c = cv.getContext('2d');
-  cv.width = W * P;
-  cv.height = H * P;
+  const tilePixels = 36;
+  const canvas = document.createElement('canvas');
+  const ink = canvas.getContext('2d');
+  canvas.width = W * tilePixels;
+  canvas.height = H * tilePixels;
   const luck = dice(99);
-  const paint = [C_.sea, C_.tar, C_.slab, C_.slab, C_.grass, C_.yard].map(css);
+  const paint = [GROUND.sea, GROUND.tar, GROUND.slab, GROUND.slab, GROUND.grass, GROUND.yard].map(css);
   for (let r = 0; r < H; r++)
     for (let k = 0; k < W; k++) {
       const t = city.tiles[r * W + k];
-      c.fillStyle = paint[t];
-      c.fillRect(k * P, r * P, P, P);
+      ink.fillStyle = paint[t];
+      ink.fillRect(k * tilePixels, r * tilePixels, tilePixels, tilePixels);
       if (t === PAVEMENT || t === BUILDING) {
-        c.strokeStyle = css(mix(C_.slab, BG, 0.22));
-        c.lineWidth = 1;
-        for (const d of [0, P / 2]) {
-          c.strokeRect(k * P + d, r * P, P / 2, P / 2);
-          c.strokeRect(k * P + d, r * P + P / 2, P / 2, P / 2);
+        ink.strokeStyle = css(mix(GROUND.slab, BG, 0.22));
+        ink.lineWidth = 1;
+        for (const d of [0, tilePixels / 2]) {
+          ink.strokeRect(k * tilePixels + d, r * tilePixels, tilePixels / 2, tilePixels / 2);
+          ink.strokeRect(k * tilePixels + d, r * tilePixels + tilePixels / 2, tilePixels / 2, tilePixels / 2);
         }
       } else
         for (let n = 0; n < 16; n++) {
-          c.fillStyle = css(mix(t === ROAD ? C_.tar : t === PARK ? C_.grass : t === YARD ? C_.yard : C_.sea, luck(2) ? FG : BG, 0.09));
-          c.fillRect(k * P + luck(P), r * P + luck(P), 1 + luck(t === WATER ? 7 : 2), 1 + luck(2));
+          ink.fillStyle = css(
+            mix(t === ROAD ? GROUND.tar : t === PARK ? GROUND.grass : t === YARD ? GROUND.yard : GROUND.sea, luck(2) ? FG : BG, 0.09),
+          );
+          ink.fillRect(k * tilePixels + luck(tilePixels), r * tilePixels + luck(tilePixels), 1 + luck(t === WATER ? 7 : 2), 1 + luck(2));
         }
     }
-  const line = css(C_.line);
-  c.fillStyle = line;
+  const line = css(GROUND.line);
+  ink.fillStyle = line;
   for (let n = 0; n < city.xs.length * city.ys.length; n++)
     for (const way of [0, 1]) {
       const m = onward(city, n, way);
       if (m < 0) continue;
       const a = crossing(city, n);
       const b = crossing(city, m);
-      const k = P / TILE;
+      const k = tilePixels / TILE;
       const long = (Math.abs(a.x - b.x) + Math.abs(a.z - b.z)) * k;
-      c.save();
-      c.translate(a.x * k, a.z * k);
-      if (way) c.rotate(Math.PI / 2);
-      c.globalAlpha = 0.75;
-      for (let d = 2.1 * P; d < long - 2.1 * P; d += 40) c.fillRect(d, -1.5, 20, 3);
-      c.globalAlpha = 0.6;
-      for (const d of [1.15 * P, long - 1.75 * P])
-        for (let s = (-1.8 * P) / 2 - 1; s < (1.8 * P) / 2; s += 12) c.fillRect(d, s, 0.6 * P, 6);
-      c.restore();
+      ink.save();
+      ink.translate(a.x * k, a.z * k);
+      if (way) ink.rotate(Math.PI / 2);
+      ink.globalAlpha = 0.75;
+      for (let d = 2.1 * tilePixels; d < long - 2.1 * tilePixels; d += 40) ink.fillRect(d, -1.5, 20, 3);
+      ink.globalAlpha = 0.6;
+      for (const d of [1.15 * tilePixels, long - 1.75 * tilePixels])
+        for (let s = (-1.8 * tilePixels) / 2 - 1; s < (1.8 * tilePixels) / 2; s += 12) ink.fillRect(d, s, 0.6 * tilePixels, 6);
+      ink.restore();
     }
-  c.globalAlpha = 1;
-  c.strokeStyle = css(mix(C_.slab, FG, 0.35));
-  c.lineWidth = 4; // kerbs
+  ink.globalAlpha = 1;
+  ink.strokeStyle = css(mix(GROUND.slab, FG, 0.35));
+  ink.lineWidth = 4; // kerbs
   for (let r = 1; r < H - 1; r++)
     for (let k = 1; k < W - 1; k++)
       if (city.tiles[r * W + k] === ROAD) {
-        c.beginPath();
+        ink.beginPath();
         if (city.tiles[r * W + k - 1] !== ROAD) {
-          c.moveTo(k * P, r * P);
-          c.lineTo(k * P, r * P + P);
+          ink.moveTo(k * tilePixels, r * tilePixels);
+          ink.lineTo(k * tilePixels, r * tilePixels + tilePixels);
         }
         if (city.tiles[r * W + k + 1] !== ROAD) {
-          c.moveTo(k * P + P, r * P);
-          c.lineTo(k * P + P, r * P + P);
+          ink.moveTo(k * tilePixels + tilePixels, r * tilePixels);
+          ink.lineTo(k * tilePixels + tilePixels, r * tilePixels + tilePixels);
         }
         if (city.tiles[r * W - W + k] !== ROAD) {
-          c.moveTo(k * P, r * P);
-          c.lineTo(k * P + P, r * P);
+          ink.moveTo(k * tilePixels, r * tilePixels);
+          ink.lineTo(k * tilePixels + tilePixels, r * tilePixels);
         }
         if (city.tiles[r * W + W + k] !== ROAD) {
-          c.moveTo(k * P, r * P + P);
-          c.lineTo(k * P + P, r * P + P);
+          ink.moveTo(k * tilePixels, r * tilePixels + tilePixels);
+          ink.lineTo(k * tilePixels + tilePixels, r * tilePixels + tilePixels);
         }
-        c.stroke();
+        ink.stroke();
       }
-  return cv;
+  return canvas;
 }
 
-const sidesOf = h => {
-  const x0 = h.x * TILE + 0.3;
-  const z0 = h.y * TILE + 0.3;
-  const x1 = (h.x + h.w) * TILE - 0.3;
-  const z1 = (h.y + h.h) * TILE - 0.3;
+const sidesOf = house => {
+  const x0 = house.x * TILE + 0.3;
+  const z0 = house.y * TILE + 0.3;
+  const x1 = (house.x + house.w) * TILE - 0.3;
+  const z1 = (house.y + house.h) * TILE - 0.3;
   return [
     [x0, z1, x1, z1, 0, 1],
     [x1, z1, x1, z0, 1, 0],
@@ -4435,17 +4445,17 @@ function buildTown(city) {
   town.add(ground);
   const sea = new THREE.Mesh(
     new THREE.PlaneGeometry(W * TILE + 900, H * TILE + 900).rotateX(-Math.PI / 2),
-    new THREE.MeshStandardMaterial({ color: C_.sea, roughness: 0.95 }),
+    new THREE.MeshStandardMaterial({ color: GROUND.sea, roughness: 0.95 }),
   );
   sea.position.set((W * TILE) / 2, -0.3, (H * TILE) / 2);
   town.add(sea);
   // Walls with lit windows, all houses in one shape; roofs with a rim, a hut and some pipes.
-  const cv = document.createElement('canvas');
+  const facade = document.createElement('canvas');
   const lit = document.createElement('canvas');
-  for (const q of [cv, lit]) {
+  for (const q of [facade, lit]) {
     q.width = q.height = 64;
   }
-  const a = cv.getContext('2d');
+  const a = facade.getContext('2d');
   const b = lit.getContext('2d');
   a.fillStyle = '#ffffff';
   a.fillRect(0, 0, 64, 64);
@@ -4475,15 +4485,15 @@ function buildTown(city) {
   const tops = [mix(FG, PALETTE.red, 0.45), mix(FG, PALETTE.blue, 0.45), mix(FG, PALETTE.yellow, 0.35), mix(FG, BG, 0.35)].map(c =>
     c.lerp(new THREE.Color(BG), DARK ? 0.45 : 0.15),
   );
-  for (const h of city.buildings) {
-    const x0 = h.x * TILE + 0.3;
-    const z0 = h.y * TILE + 0.3;
-    const x1 = (h.x + h.w) * TILE - 0.3;
-    const z1 = (h.y + h.h) * TILE - 0.3;
-    const up = 5 + h.tall * 3.2;
-    const c = tops[h.look];
-    h.up = up;
-    for (const [ax, az, bx, bz, nx, nz] of sidesOf(h)) {
+  for (const house of city.buildings) {
+    const x0 = house.x * TILE + 0.3;
+    const z0 = house.y * TILE + 0.3;
+    const x1 = (house.x + house.w) * TILE - 0.3;
+    const z1 = (house.y + house.h) * TILE - 0.3;
+    const up = 5 + house.tall * 3.2;
+    const roofColour = tops[house.look];
+    house.up = up;
+    for (const [ax, az, bx, bz, nx, nz] of sidesOf(house)) {
       const long = Math.round(Math.hypot(bx - ax, bz - az) / 4);
       const t = Math.max(1, Math.round(up / 4));
       for (const [x, y, z, u, v] of [
@@ -4497,15 +4507,15 @@ function buildTown(city) {
         pos.push(x, y, z);
         nor.push(nx, 0, nz);
         uv.push(u, v);
-        col.push(c.r, c.g, c.b);
+        col.push(roofColour.r, roofColour.g, roofColour.b);
       }
     }
     roofs.push(
-      [(x0 + x1) / 2, up, (z0 + z1) / 2, x1 - x0, 0.3, z1 - z0, c, 1],
-      [(x0 + x1) / 2, up + 0.25, (z0 + z1) / 2, x1 - x0 - 0.8, 0.3, z1 - z0 - 0.8, c, 0.72],
+      [(x0 + x1) / 2, up, (z0 + z1) / 2, x1 - x0, 0.3, z1 - z0, roofColour, 1],
+      [(x0 + x1) / 2, up + 0.25, (z0 + z1) / 2, x1 - x0 - 0.8, 0.3, z1 - z0 - 0.8, roofColour, 0.72],
     );
-    if (h.w > 2 && h.h > 1) roofs.push([x0 + 2.6, up + 1, z0 + 2.4, 2.4, 1.6, 2, c, 1.15]);
-    if (h.w * h.h > 7) for (const d of [0, 1.6]) roofs.push([x1 - 2 - d, up + 0.7, z1 - 2.2, 1.1, 0.9, 1.6, c, 0.95]);
+    if (house.w > 2 && house.h > 1) roofs.push([x0 + 2.6, up + 1, z0 + 2.4, 2.4, 1.6, 2, roofColour, 1.15]);
+    if (house.w * house.h > 7) for (const d of [0, 1.6]) roofs.push([x1 - 2 - d, up + 0.7, z1 - 2.2, 1.1, 0.9, 1.6, roofColour, 0.95]);
   }
   const walls = new THREE.BufferGeometry();
   for (const [k, list, n] of [
@@ -4520,38 +4530,38 @@ function buildTown(city) {
   const glow = document.createElement('canvas');
   front.width = glow.width = 1024;
   front.height = glow.height = 128;
-  const f = front.getContext('2d');
-  const h_ = glow.getContext('2d');
-  h_.fillStyle = '#000';
-  h_.fillRect(0, 0, 1024, 128);
+  const frontInk = front.getContext('2d');
+  const glowInk = glow.getContext('2d');
+  glowInk.fillStyle = '#000';
+  glowInk.fillRect(0, 0, 1024, 128);
   ['red', 'green', 'blue', 'yellow', 'magenta', 'cyan', 'orange', 'red'].forEach((k, n) => {
     const x = n * 128;
     const hue = mix(PALETTE[k], BG, DARK ? 0.25 : 0.05);
-    f.fillStyle = css(mix(BG, FG, DARK ? 0.22 : 0.5));
-    f.fillRect(x, 0, 128, 128);
-    f.fillStyle = css(mix(BG, PALETTE.blue, 0.3));
-    f.fillRect(x + 8, 46, 74, 58);
-    f.fillRect(x + 92, 46, 28, 80);
+    frontInk.fillStyle = css(mix(BG, FG, DARK ? 0.22 : 0.5));
+    frontInk.fillRect(x, 0, 128, 128);
+    frontInk.fillStyle = css(mix(BG, PALETTE.blue, 0.3));
+    frontInk.fillRect(x + 8, 46, 74, 58);
+    frontInk.fillRect(x + 92, 46, 28, 80);
     if (n % 3) {
-      h_.fillStyle = n % 2 ? '#e8b864' : '#9fc4d8';
-      h_.fillRect(x + 8, 46, 74, 58);
-      h_.fillRect(x + 95, 50, 22, 40);
+      glowInk.fillStyle = n % 2 ? '#e8b864' : '#9fc4d8';
+      glowInk.fillRect(x + 8, 46, 74, 58);
+      glowInk.fillRect(x + 95, 50, 22, 40);
     }
     for (let s = 0; s < 8; s++) {
-      f.fillStyle = s % 2 ? '#f6efe2' : css(hue);
-      f.fillRect(x + s * 16, 26, 16, 18);
+      frontInk.fillStyle = s % 2 ? '#f6efe2' : css(hue);
+      frontInk.fillRect(x + s * 16, 26, 16, 18);
     }
-    f.fillStyle = css(hue);
-    f.fillRect(x, 6, 128, 20);
-    f.fillStyle = '#f6efe2';
-    for (let s = 0, w_ = 14 + ((n * 5) % 11); s < 5; s++) f.fillRect(x + 16 + s * (w_ + 5), 11, w_ - (s % 2) * 5, 9);
+    frontInk.fillStyle = css(hue);
+    frontInk.fillRect(x, 6, 128, 20);
+    frontInk.fillStyle = '#f6efe2';
+    for (let s = 0, w_ = 14 + ((n * 5) % 11); s < 5; s++) frontInk.fillRect(x + 16 + s * (w_ + 5), 11, w_ - (s % 2) * 5, 9);
   });
-  const sp = [];
-  const sn = [];
-  const su = [];
-  for (const h of city.buildings)
-    for (const [ax, az, bx, bz, nx, nz] of sidesOf(h)) {
-      const from = (h.x * 3 + h.y * 5 + nx * 2) & 7;
+  const shopPos = [];
+  const shopNormals = [];
+  const shopUvs = [];
+  for (const house of city.buildings)
+    for (const [ax, az, bx, bz, nx, nz] of sidesOf(house)) {
+      const from = (house.x * 3 + house.y * 5 + nx * 2) & 7;
       const k = Math.round(Math.hypot(bx - ax, bz - az) / 4) / 8;
       const u = from / 8;
       for (const [x, y, z, a_, b_] of [
@@ -4562,16 +4572,16 @@ function buildTown(city) {
         [bx, 3.9, bz, u + k, 1],
         [ax, 3.9, az, u, 1],
       ]) {
-        sp.push(x + nx * 0.06, y, z + nz * 0.06);
-        sn.push(nx, 0, nz);
-        su.push(a_, b_);
+        shopPos.push(x + nx * 0.06, y, z + nz * 0.06);
+        shopNormals.push(nx, 0, nz);
+        shopUvs.push(a_, b_);
       }
     }
   const shops = new THREE.BufferGeometry();
   for (const [k, list, n] of [
-    ['position', sp, 3],
-    ['normal', sn, 3],
-    ['uv', su, 2],
+    ['position', shopPos, 3],
+    ['normal', shopNormals, 3],
+    ['uv', shopUvs, 2],
   ])
     shops.setAttribute(k, new THREE.Float32BufferAttribute(list, n));
   const shopMesh = new THREE.Mesh(
@@ -4589,7 +4599,7 @@ function buildTown(city) {
   const wallsMesh = new THREE.Mesh(
     walls,
     new THREE.MeshStandardMaterial({
-      map: wrap(cv),
+      map: wrap(facade),
       emissiveMap: wrap(lit),
       emissive: '#ffffff',
       emissiveIntensity: DARK ? 0.7 : 0,
@@ -4673,8 +4683,8 @@ function readyCars() {
 }
 
 function carView(car) {
-  const { long: L, wide: B } = CARS[car.kind];
-  const g = new THREE.Group();
+  const { long, wide } = CARS[car.kind];
+  const model = new THREE.Group();
   const shell = new THREE.Group();
   const rest = new THREE.Group();
   const kind = car.kind;
@@ -4682,46 +4692,47 @@ function carView(car) {
   const paint = std(kind === 'hearse' ? '#22232b' : mix(PALETTE[PAINT_OF[kind]], '#ffffff', 0.05), { roughness: 0.32, metalness: 0.25 });
   // A slab with a grid fine enough to be dented. lean: how much smaller its top is, lengthways and across.
   const slab = (group, m, x, y, z, l, h, b, lean = [1, 1], cut = 1) => {
-    const q = new THREE.BoxGeometry(l, h, b, cut * 6, cut * 2, cut * 4);
-    const p = q.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const k = p.getY(i) / h + 0.5;
-      p.setX(i, p.getX(i) * (1 - (1 - lean[0]) * k));
-      p.setZ(i, p.getZ(i) * (1 - (1 - lean[1]) * k));
+    const box = new THREE.BoxGeometry(l, h, b, cut * 6, cut * 2, cut * 4);
+    const points = box.attributes.position;
+    for (let i = 0; i < points.count; i++) {
+      const k = points.getY(i) / h + 0.5;
+      points.setX(i, points.getX(i) * (1 - (1 - lean[0]) * k));
+      points.setZ(i, points.getZ(i) * (1 - (1 - lean[1]) * k));
     }
-    q.computeVertexNormals();
-    const o = new THREE.Mesh(q, m);
-    o.position.set(x, y, z);
-    o.castShadow = true;
-    group.add(o);
-    return o;
+    box.computeVertexNormals();
+    const mesh = new THREE.Mesh(box, m);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    group.add(mesh);
+    return mesh;
   };
   const wheels = [];
   const wheel = (x, s, k = 1) => {
-    const w_ = new THREE.Group();
+    const wheelGroup = new THREE.Group();
     const a = new THREE.Mesh(WHEEL, bits.dark);
     const b = new THREE.Mesh(HUB, bits.steel);
     a.castShadow = true;
-    w_.add(a, b);
-    w_.scale.setScalar(k);
-    w_.position.set(x, 0.36 * k, s * (B / 2 - 0.1));
-    g.add(w_);
-    wheels.push(w_);
+    wheelGroup.add(a, b);
+    wheelGroup.scale.setScalar(k);
+    wheelGroup.position.set(x, 0.36 * k, s * (wide / 2 - 0.1));
+    model.add(wheelGroup);
+    wheels.push(wheelGroup);
   };
-  for (const x of [L * 0.32, -L * 0.32]) for (const s of [-1, 1]) wheel(x, s, kind === 'lorry' ? 1.35 : own && x < 0 ? 1.15 : 1);
+  for (const x of [long * 0.32, -long * 0.32]) for (const s of [-1, 1]) wheel(x, s, kind === 'lorry' ? 1.35 : own && x < 0 ? 1.15 : 1);
   if (kind === 'lorry') {
-    slab(shell, paint, L / 2 - 1.05, 1.65, 0, 1.9, 2.1, B, [0.9, 0.95]);
-    slab(rest, bits.glass, L / 2 - 0.22, 2.05, 0, 0.4, 0.8, B * 0.84);
-    slab(rest, bits.dark, 0, 0.72, 0, L, 0.3, B * 0.7);
-    slab(shell, paint, -1.05, 1.15, 0, L - 2.2, 0.5, B);
-    for (const x of [-3.1, -2.1, -1.1, -0.1, 0.9]) for (const s of [-1, 1]) slab(rest, bits.steel, x, 1.75, s * B * 0.47, 0.12, 0.9, 0.12);
-    for (const s of [-1, 1]) slab(rest, bits.steel, L / 2 - 2.15, 2.5, s * 0.95, 0.2, 2.2, 0.2);
-    slab(rest, bits.steel, L / 2 + 0.12, 0.75, 0, 0.2, 0.6, B * 1.05);
+    slab(shell, paint, long / 2 - 1.05, 1.65, 0, 1.9, 2.1, wide, [0.9, 0.95]);
+    slab(rest, bits.glass, long / 2 - 0.22, 2.05, 0, 0.4, 0.8, wide * 0.84);
+    slab(rest, bits.dark, 0, 0.72, 0, long, 0.3, wide * 0.7);
+    slab(shell, paint, -1.05, 1.15, 0, long - 2.2, 0.5, wide);
+    for (const x of [-3.1, -2.1, -1.1, -0.1, 0.9])
+      for (const s of [-1, 1]) slab(rest, bits.steel, x, 1.75, s * wide * 0.47, 0.12, 0.9, 0.12);
+    for (const s of [-1, 1]) slab(rest, bits.steel, long / 2 - 2.15, 2.5, s * 0.95, 0.2, 2.2, 0.2);
+    slab(rest, bits.steel, long / 2 + 0.12, 0.75, 0, 0.2, 0.6, wide * 1.05);
   } else if (kind === 'icecream') {
-    slab(shell, paint, -0.3, 1.5, 0, L - 0.6, 1.9, B, [0.97, 0.95]);
-    slab(shell, paint, L / 2 - 0.4, 0.75, 0, 0.9, 0.7, B * 0.95, [0.8, 0.95]);
-    slab(rest, bits.glass, L / 2 - 0.58, 1.75, 0, 0.1, 0.8, B * 0.84);
-    slab(rest, bits.cream, -0.6, 1.85, 0, 2.2, 0.75, B * 1.01);
+    slab(shell, paint, -0.3, 1.5, 0, long - 0.6, 1.9, wide, [0.97, 0.95]);
+    slab(shell, paint, long / 2 - 0.4, 0.75, 0, 0.9, 0.7, wide * 0.95, [0.8, 0.95]);
+    slab(rest, bits.glass, long / 2 - 0.58, 1.75, 0, 0.1, 0.8, wide * 0.84);
+    slab(rest, bits.cream, -0.6, 1.85, 0, 2.2, 0.75, wide * 1.01);
     const cone = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.3, 12).rotateX(Math.PI), bits.wafer);
     const ball = new THREE.Mesh(new THREE.SphereGeometry(0.5, 14, 10), bits.cream);
     cone.position.set(-0.9, 3.1, 0);
@@ -4731,58 +4742,58 @@ function carView(car) {
   } else {
     const deck = kind === 'racer' ? 0.66 : 0.82;
     const back = kind === 'hearse';
-    slab(shell, paint, 0, deck / 2 + 0.2, 0, L, deck - 0.12, B, [0.96, 0.92]);
+    slab(shell, paint, 0, deck / 2 + 0.2, 0, long, deck - 0.12, wide, [0.96, 0.92]);
     if (back) {
-      slab(rest, bits.glass, -0.75, deck + 0.42, 0, L * 0.62, 0.72, B * 0.86, [0.92, 0.84]);
-      slab(shell, paint, -0.75, deck + 0.82, 0, L * 0.58, 0.1, B * 0.76);
+      slab(rest, bits.glass, -0.75, deck + 0.42, 0, long * 0.62, 0.72, wide * 0.86, [0.92, 0.84]);
+      slab(shell, paint, -0.75, deck + 0.82, 0, long * 0.58, 0.1, wide * 0.76);
       slab(rest, bits.wood, -1.3, deck + 0.3, 0, 2.1, 0.4, 0.75);
     } else {
-      slab(rest, bits.glass, -0.25, deck + 0.34, 0, L * 0.5, 0.56, B * 0.88, [0.68, 0.8]);
-      slab(shell, paint, -0.27, deck + 0.64, 0, L * 0.33, 0.08, B * 0.7);
+      slab(rest, bits.glass, -0.25, deck + 0.34, 0, long * 0.5, 0.56, wide * 0.88, [0.68, 0.8]);
+      slab(shell, paint, -0.27, deck + 0.64, 0, long * 0.33, 0.08, wide * 0.7);
     }
     if (kind === 'taxi') slab(rest, bits.lamp, -0.27, deck + 0.8, 0, 0.3, 0.22, 0.8);
     if (kind === 'racer') {
-      slab(shell, paint, -L / 2 + 0.25, 1.15, 0, 0.45, 0.07, B);
-      for (const s of [-1, 1]) slab(rest, bits.dark, -L / 2 + 0.25, 0.9, s * 0.6, 0.1, 0.5, 0.1);
+      slab(shell, paint, -long / 2 + 0.25, 1.15, 0, 0.45, 0.07, wide);
+      for (const s of [-1, 1]) slab(rest, bits.dark, -long / 2 + 0.25, 0.9, s * 0.6, 0.1, 0.5, 0.1);
     }
     if (kind === 'runabout') for (const s of [-1, 1]) slab(rest, bits.cream, 0.95, deck + 0.02, s * 0.3, 1.2, 0.05, 0.2);
     if (own) {
       slab(rest, bits.dark, 1.1, deck + 0.1, 0, 0.8, 0.28, 0.6);
-      for (const s of [-0.28, 0.28]) slab(rest, bits.steel, 0, deck + 0.02, s, L * 0.94, 0.03, 0.16);
-      slab(rest, bits.steel, L / 2 + 0.14, 0.62, 0, 0.16, 0.5, B * 0.92);
-      for (const s of [-1, 1]) slab(rest, bits.steel, -L / 2 - 0.05, 0.3, s * 0.6, 0.4, 0.14, 0.14);
-      g.spikes = new THREE.Group();
+      for (const s of [-0.28, 0.28]) slab(rest, bits.steel, 0, deck + 0.02, s, long * 0.94, 0.03, 0.16);
+      slab(rest, bits.steel, long / 2 + 0.14, 0.62, 0, 0.16, 0.5, wide * 0.92);
+      for (const s of [-1, 1]) slab(rest, bits.steel, -long / 2 - 0.05, 0.3, s * 0.6, 0.4, 0.14, 0.14);
+      model.spikes = new THREE.Group();
       for (let k = -3; k <= 3; k++) {
         const c = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.7, 6).rotateZ(-Math.PI / 2), bits.steel);
-        c.position.set(L / 2 + 0.5, 0.6, k * 0.27);
-        g.spikes.add(c);
+        c.position.set(long / 2 + 0.5, 0.6, k * 0.27);
+        model.spikes.add(c);
       }
-      g.add(g.spikes);
+      model.add(model.spikes);
     }
   }
   for (const s of [-1, 1]) {
-    slab(rest, bits.lamp, L / 2 - 0.01, 0.68, s * B * 0.35, 0.08, 0.2, 0.36);
-    slab(rest, bits.tail, -L / 2 + 0.01, 0.7, s * B * 0.35, 0.08, 0.18, 0.42);
+    slab(rest, bits.lamp, long / 2 - 0.01, 0.68, s * wide * 0.35, 0.08, 0.2, 0.36);
+    slab(rest, bits.tail, -long / 2 + 0.01, 0.7, s * wide * 0.35, 0.08, 0.18, 0.42);
   }
-  slab(rest, bits.cream, -L / 2, 0.45, 0, 0.05, 0.15, 0.55);
+  slab(rest, bits.cream, -long / 2, 0.45, 0, 0.05, 0.15, 0.55);
   fuse(shell);
   fuse(rest);
-  g.add(shell, rest);
-  g.wheels = wheels;
-  g.shell = shell.children[0];
-  g.whole = g.shell.geometry.attributes.position.array.slice();
-  g.shown = [0, 0, 0, 0];
-  g.lean = 0;
-  g.dip = 0;
-  scene.add(g);
-  return g;
+  model.add(shell, rest);
+  model.wheels = wheels;
+  model.shell = shell.children[0];
+  model.whole = model.shell.geometry.attributes.position.array.slice();
+  model.shown = [0, 0, 0, 0];
+  model.lean = 0;
+  model.dip = 0;
+  scene.add(model);
+  return model;
 }
 
 // Pushes the painted shell in where it was hit: front, right, back, left.
 function dent(view, dents) {
   if (dents.every((d, k) => Math.abs(d - view.shown[k]) < 0.06)) return;
   view.shown = [...dents];
-  const p = view.shell.geometry.attributes.position;
+  const points = view.shell.geometry.attributes.position;
   const was = view.whole;
   view.shell.geometry.computeBoundingBox();
   const reach = [0, 0];
@@ -4796,7 +4807,7 @@ function dent(view, dents) {
     const z = was[i + 2];
     const fx = x / reach[0];
     const fz = z / reach[1];
-    const n = Math.sin(Math.round(x * 5) * 12.9 + Math.round(z * 6) * 78.2 + Math.round(y * 5) * 37.7) * 0.5 + 0.5;
+    const jitter = Math.sin(Math.round(x * 5) * 12.9 + Math.round(z * 6) * 78.2 + Math.round(y * 5) * 37.7) * 0.5 + 0.5;
     let nx = x;
     let ny = y;
     let nz = z;
@@ -4808,13 +4819,13 @@ function dent(view, dents) {
     ].forEach(([f, side], k) => {
       const deep = (Math.max(0, f - 0.35) / 0.65) * dents[k];
       if (!deep) return;
-      if (side) nz -= Math.sign(z) * deep * (0.12 + n * 0.3);
-      else nx -= Math.sign(x) * deep * (0.2 + n * 0.6);
-      ny += deep * (n - 0.45) * 0.42;
+      if (side) nz -= Math.sign(z) * deep * (0.12 + jitter * 0.3);
+      else nx -= Math.sign(x) * deep * (0.2 + jitter * 0.6);
+      ny += deep * (jitter - 0.45) * 0.42;
     });
-    p.setXYZ(i / 3, nx, ny, nz);
+    points.setXYZ(i / 3, nx, ny, nz);
   }
-  p.needsUpdate = true;
+  points.needsUpdate = true;
   view.shell.geometry.computeVertexNormals();
 }
 // ---- The crowd: figures of seven parts, walking, flying and in pieces ------------------------------
@@ -4824,8 +4835,8 @@ let limbs;
 let heads;
 let bodies = [];
 let drawn = [0, 0];
-const _A = new THREE.Matrix4();
-const _B = new THREE.Matrix4();
+const _part = new THREE.Matrix4();
+const _step = new THREE.Matrix4();
 const _E = new THREE.Euler();
 const _Q = new THREE.Quaternion();
 const SKIN_ = SKINS.map(c => new THREE.Color(c));
@@ -4851,13 +4862,13 @@ function readyPeople() {
 function piece(mesh, k, base, f, y, s, pitch, roll_, sx, sy, sz, drop, color) {
   const n = drawn[k];
   if (n >= mesh.instanceMatrix.count) return;
-  _B.compose(V3.set(f, y, s), _Q.setFromEuler(_E.set(roll_, 0, pitch)), S3.set(1, 1, 1));
-  _A.multiplyMatrices(base, _B);
-  _B.makeTranslation(0, drop, 0);
-  _A.multiply(_B);
-  _B.makeScale(sx, sy, sz);
-  _A.multiply(_B);
-  mesh.setMatrixAt(n, _A);
+  _step.compose(V3.set(f, y, s), _Q.setFromEuler(_E.set(roll_, 0, pitch)), S3.set(1, 1, 1));
+  _part.multiplyMatrices(base, _step);
+  _step.makeTranslation(0, drop, 0);
+  _part.multiply(_step);
+  _step.makeScale(sx, sy, sz);
+  _part.multiply(_step);
+  mesh.setMatrixAt(n, _part);
   mesh.setColorAt(n, color);
   drawn[k]++;
 }
@@ -4870,42 +4881,42 @@ function figure(base, look, tone, swing, arms, only = -1, size = 1) {
   const old = look === 3;
   const stoop = old ? -0.32 : 0;
   const on = k => only < 0 || only === k;
-  const L = (...a) => piece(limbs, 0, base, ...a);
-  const H = (...a) => piece(heads, 1, base, ...a);
+  const limb = (...a) => piece(limbs, 0, base, ...a);
+  const head = (...a) => piece(heads, 1, base, ...a);
   const low = old ? 0.93 : 1;
-  if (on(0)) L(0, 0.86 * low, 0, stoop, 0, 0.36, 0.31, 0.5, 0.3, cloth);
+  if (on(0)) limb(0, 0.86 * low, 0, stoop, 0, 0.36, 0.31, 0.5, 0.3, cloth);
   if (on(1)) {
     const f = old ? 0.24 : 0.02;
-    H(f, 1.62 * low, 0, 0, 0, 0.29, 0.34, 0.28, 0, skin);
-    H(f - 0.04, 1.7 * low, 0, 0, 0, 0.31, 0.26, 0.31, 0, old ? GREY_ : HAIR_[(tone >> 2) % 4]);
-    if (look === 2) H(f + 0.02, 1.76 * low, 0, 0, 0, 0.4, 0.16, 0.36, 0, TINT.set(PALETTE.yellow));
+    head(f, 1.62 * low, 0, 0, 0, 0.29, 0.34, 0.28, 0, skin);
+    head(f - 0.04, 1.7 * low, 0, 0, 0, 0.31, 0.26, 0.31, 0, old ? GREY_ : HAIR_[(tone >> 2) % 4]);
+    if (look === 2) head(f + 0.02, 1.76 * low, 0, 0, 0, 0.4, 0.16, 0.36, 0, TINT.set(PALETTE.yellow));
   }
-  if (on(2)) L(old ? 0.18 : 0, 1.38 * low, 0.27, arms ?? -swing * 0.9, arms ? 0.5 : 0.08, 0.13, 0.3, 0.13, -0.27, arms ? skin : cloth);
-  if (on(3)) L(old ? 0.18 : 0, 1.38 * low, -0.27, arms ?? swing * 0.9, arms ? -0.5 : -0.08, 0.13, 0.3, 0.13, -0.27, arms ? skin : cloth);
-  if (on(4)) L(0, 0.84 * low, 0.12, swing, 0, 0.17, 0.4, 0.18, -0.4, leg);
-  if (on(5)) L(0, 0.84 * low, -0.12, -swing, 0, 0.17, 0.4, 0.18, -0.4, leg);
-  if (on(6) && old) L(0.42, 0.95, 0.3, 0.15, 0, 0.05, 0.45, 0.05, -0.42, TINT.set('#6b3f22'));
-  if (on(6) && look === 1) L(0.05 - swing * 0.3, 0.72, 0.36, 0, 0, 0.36, 0.15, 0.1, 0, LEG_[1]);
+  if (on(2)) limb(old ? 0.18 : 0, 1.38 * low, 0.27, arms ?? -swing * 0.9, arms ? 0.5 : 0.08, 0.13, 0.3, 0.13, -0.27, arms ? skin : cloth);
+  if (on(3)) limb(old ? 0.18 : 0, 1.38 * low, -0.27, arms ?? swing * 0.9, arms ? -0.5 : -0.08, 0.13, 0.3, 0.13, -0.27, arms ? skin : cloth);
+  if (on(4)) limb(0, 0.84 * low, 0.12, swing, 0, 0.17, 0.4, 0.18, -0.4, leg);
+  if (on(5)) limb(0, 0.84 * low, -0.12, -swing, 0, 0.17, 0.4, 0.18, -0.4, leg);
+  if (on(6) && old) limb(0.42, 0.95, 0.3, 0.15, 0, 0.05, 0.45, 0.05, -0.42, TINT.set('#6b3f22'));
+  if (on(6) && look === 1) limb(0.05 - swing * 0.3, 0.72, 0.36, 0, 0, 0.36, 0.15, 0.1, 0, LEG_[1]);
 }
 
 // Someone was hit: they fly on whole, or in pieces when it was hard. With no blood chosen, they only tumble.
-function fling(e, gore) {
-  const pace = Math.hypot(e.vx, e.vz);
+function fling(event, gore) {
+  const pace = Math.hypot(event.vx, event.vz);
   const tone = Math.floor(Math.random() * 16);
-  const apart = gore < 2 && (pace > 17 || e.how === 'blast');
-  const up = e.how === 'zap' ? 6 : 3 + pace * 0.22;
+  const apart = gore < 2 && (pace > 17 || event.how === 'blast');
+  const up = event.how === 'zap' ? 6 : 3 + pace * 0.22;
   const one = part => ({
-    x: e.x,
+    x: event.x,
     y: 0.9,
-    z: e.z,
-    vx: e.vx * 0.85 + (Math.random() - 0.5) * (part >= 0 ? 7 : 2),
+    z: event.z,
+    vx: event.vx * 0.85 + (Math.random() - 0.5) * (part >= 0 ? 7 : 2),
     vy: up * (0.7 + Math.random() * 0.6),
-    vz: e.vz * 0.85 + (Math.random() - 0.5) * (part >= 0 ? 7 : 2),
+    vz: event.vz * 0.85 + (Math.random() - 0.5) * (part >= 0 ? 7 : 2),
     a: Math.random() * 6.28,
     b: 0,
     spin: 5 + Math.random() * 9,
-    turn: -e.angle,
-    look: e.look,
+    turn: -event.angle,
+    look: event.look,
     tone,
     part,
     t: 0,
@@ -4922,49 +4933,53 @@ function drawPeople(dt, race, eyeAt, moving) {
   const ice = !!race.perks.frozen;
   const big = race.perks.big ? 1.7 : 1;
   const near = race.people.filter(p => (p.x - eyeAt.x) ** 2 + (p.z - eyeAt.z) ** 2 < 130 ** 2);
-  for (const p of near) {
-    p.tone ??= Math.floor(Math.abs(p.x * 7 + p.z * 13)) % 16;
-    const run = p.state === 'flee';
-    const t = race.time * (run ? 15 : 7) + p.tone;
+  for (const person of near) {
+    person.tone ??= Math.floor(Math.abs(person.x * 7 + person.z * 13)) % 16;
+    const run = person.state === 'flee';
+    const t = race.time * (run ? 15 : 7) + person.tone;
     const swing = ice || (race.count > 0 && !run) ? 0 : Math.sin(t) * (run ? 0.95 : 0.5);
-    _M.compose(V3.set(p.x, run && !ice ? Math.abs(Math.sin(t)) * 0.08 : 0, p.z), _Q.setFromAxisAngle(UP, -p.angle), S3.set(big, big, big));
-    figure(_M.clone(), p.look, p.tone, swing, run ? 2.7 + Math.sin(t * 1.3) * 0.25 : null);
+    _figure.compose(
+      V3.set(person.x, run && !ice ? Math.abs(Math.sin(t)) * 0.08 : 0, person.z),
+      _Q.setFromAxisAngle(UP, -person.angle),
+      S3.set(big, big, big),
+    );
+    figure(_figure.clone(), person.look, person.tone, swing, run ? 2.7 + Math.sin(t * 1.3) * 0.25 : null);
   }
-  for (const b of bodies) {
-    if (moving && !b.still) {
-      b.t += dt;
-      b.vy -= 15 * dt;
-      b.x += b.vx * dt;
-      b.y += b.vy * dt;
-      b.z += b.vz * dt;
-      b.b += b.spin * dt;
-      const floor = b.part >= 0 ? 0.15 : 0.22;
-      if (b.y < floor) {
-        b.y = floor;
-        if (b.vy < -4) {
-          b.vy *= -0.35;
-          b.spin *= 0.6;
+  for (const body of bodies) {
+    if (moving && !body.still) {
+      body.t += dt;
+      body.vy -= 15 * dt;
+      body.x += body.vx * dt;
+      body.y += body.vy * dt;
+      body.z += body.vz * dt;
+      body.b += body.spin * dt;
+      const floor = body.part >= 0 ? 0.15 : 0.22;
+      if (body.y < floor) {
+        body.y = floor;
+        if (body.vy < -4) {
+          body.vy *= -0.35;
+          body.spin *= 0.6;
         } else {
-          b.vy = 0;
-          b.b = Math.round(b.b / Math.PI - 0.5) * Math.PI + Math.PI / 2;
+          body.vy = 0;
+          body.b = Math.round(body.b / Math.PI - 0.5) * Math.PI + Math.PI / 2;
         }
-        b.vx *= 0.55;
-        b.vz *= 0.55;
-        if (Math.hypot(b.vx, b.vz) < 0.4 && !b.vy) b.still = true;
+        body.vx *= 0.55;
+        body.vz *= 0.55;
+        if (Math.hypot(body.vx, body.vz) < 0.4 && !body.vy) body.still = true;
       }
-      const wall = inWall(race.city, { x: b.x, z: b.z, r: 0.2 }, t => t === BUILDING);
-      if (wall && b.y < 12) {
-        b.x += wall.nx * wall.deep;
-        b.z += wall.nz * wall.deep;
-        b.vx *= -0.3;
-        b.vz *= -0.3;
+      const wall = inWall(race.city, { x: body.x, z: body.z, r: 0.2 }, t => t === BUILDING);
+      if (wall && body.y < 12) {
+        body.x += wall.nx * wall.deep;
+        body.z += wall.nz * wall.deep;
+        body.vx *= -0.3;
+        body.vz *= -0.3;
       }
     }
-    if ((b.x - eyeAt.x) ** 2 + (b.z - eyeAt.z) ** 2 > 110 ** 2) continue;
-    _M.compose(V3.set(b.x, b.y, b.z), _Q.setFromEuler(_E.set(0, b.turn, b.b, 'YZX')), S3.set(1, 1, 1));
+    if ((body.x - eyeAt.x) ** 2 + (body.z - eyeAt.z) ** 2 > 110 ** 2) continue;
+    _figure.compose(V3.set(body.x, body.y, body.z), _Q.setFromEuler(_E.set(0, body.turn, body.b, 'YZX')), S3.set(1, 1, 1));
     _E.order = 'XYZ';
-    const base = _M.clone().multiply(_B.makeTranslation(0, -(b.part >= 0 ? HOLD[b.part] : 0.95), 0));
-    figure(base, b.look, b.tone, b.part >= 0 ? 0 : 0.6, null, b.part);
+    const base = _figure.clone().multiply(_step.makeTranslation(0, -(body.part >= 0 ? HOLD[body.part] : 0.95), 0));
+    figure(base, body.look, body.tone, body.part >= 0 ? 0 : 0.6, null, body.part);
   }
   [limbs, heads].forEach((m, k) => {
     m.count = drawn[k];
@@ -4972,7 +4987,7 @@ function drawPeople(dt, race, eyeAt, moving) {
   });
 }
 
-const _M = new THREE.Matrix4();
+const _figure = new THREE.Matrix4();
 // ---- The race on screen: camera, streets, sound, dials and the garage ------------------------------
 const TICK = 1 / 60;
 let race;
@@ -5101,30 +5116,30 @@ function build() {
   scene.add(gateView);
 
   // The sky: a dome that fades into the haze, with stars at night and clouds by day.
-  const cv = document.createElement('canvas');
-  cv.width = 1024;
-  cv.height = 256;
-  const c = cv.getContext('2d');
-  const g = c.createLinearGradient(0, 0, 0, 256);
-  g.addColorStop(0, css(DARK ? mix(BG, '#000000', 0.35) : mix(PALETTE.blue, '#ffffff', 0.35)));
-  g.addColorStop(0.45, css(mix(AIR, DARK ? PALETTE.magenta : '#ffffff', DARK ? 0.14 : 0.3)));
-  g.addColorStop(0.5, css(AIR));
-  c.fillStyle = g;
-  c.fillRect(0, 0, 1024, 256);
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 256;
+  const ink = canvas.getContext('2d');
+  const fade = ink.createLinearGradient(0, 0, 0, 256);
+  fade.addColorStop(0, css(DARK ? mix(BG, '#000000', 0.35) : mix(PALETTE.blue, '#ffffff', 0.35)));
+  fade.addColorStop(0.45, css(mix(AIR, DARK ? PALETTE.magenta : '#ffffff', DARK ? 0.14 : 0.3)));
+  fade.addColorStop(0.5, css(AIR));
+  ink.fillStyle = fade;
+  ink.fillRect(0, 0, 1024, 256);
   const luck = dice(8);
-  c.fillStyle = '#ffffff';
+  ink.fillStyle = '#ffffff';
   for (let k = 0; k < (DARK ? 260 : 60); k++) {
     const x = luck(1024);
     const y = luck(DARK ? 118 : 90);
-    c.globalAlpha = DARK ? 0.2 + luck(60) / 100 : 0.12;
-    if (DARK) c.fillRect(x, y, 2, 1);
+    ink.globalAlpha = DARK ? 0.2 + luck(60) / 100 : 0.12;
+    if (DARK) ink.fillRect(x, y, 2, 1);
     else {
-      c.beginPath();
-      c.ellipse(x, y + 20, 30 + luck(50), 4 + luck(7), 0, 0, 7);
-      c.fill();
+      ink.beginPath();
+      ink.ellipse(x, y + 20, 30 + luck(50), 4 + luck(7), 0, 0, 7);
+      ink.fill();
     }
   }
-  const map = new THREE.CanvasTexture(cv);
+  const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   sky = new THREE.Mesh(
     new THREE.SphereGeometry(400, 32, 16),
@@ -5240,12 +5255,12 @@ const spray = (x, y, z, n, color, speed, life, size, drift = [0, 0]) => {
   }
 };
 
-const C1 = new THREE.Color('#ffd98a');
-const C2 = new THREE.Color('#ff9a3c');
-const C3 = new THREE.Color('#4a4038');
-const C4 = new THREE.Color('#bfe9ff');
-function pop(e, text, big) {
-  const p = V3.set(e.x, 2.2, e.z).project(camera);
+const SPARK_TINT = new THREE.Color('#ffd98a');
+const FIRE_TINT = new THREE.Color('#ff9a3c');
+const SMOKE_TINT = new THREE.Color('#4a4038');
+const ZAP_TINT = new THREE.Color('#bfe9ff');
+function pop(event, text, big) {
+  const p = V3.set(event.x, 2.2, event.z).project(camera);
   if (p.z > 1) p.set(0, 0.1, 0);
   const d = document.createElement('div');
   d.className = calm() ? 'pay still' : 'pay';
@@ -5257,113 +5272,114 @@ function pop(e, text, big) {
   setTimeout(() => d.remove(), 900);
 }
 
-function show_(e) {
-  const v = e.x === undefined ? 1 : loud(e);
-  const mine = e.mine && !calm();
-  if (e.what === 'count') {
-    put_('count', e.n || '');
-    if (e.n === 2) {
+function show_(event) {
+  const volume = event.x === undefined ? 1 : loud(event);
+  const mine = event.mine && !calm();
+  if (event.what === 'count') {
+    put_('count', event.n || '');
+    if (event.n === 2) {
       const name = say(`v_${EVENTS[own.at].id}`);
       herald(name, 2);
       tell(name);
     }
-    if (!e.n) {
+    if (!event.n) {
       herald(say('go'));
       urge(say('go'));
     }
-    sound(e.n ? 330 : 660, e.n ? 0.12 : 0.4, 'square', e.n ? 330 : 660, 0.14);
+    sound(event.n ? 330 : 660, event.n ? 0.12 : 0.4, 'square', event.n ? 330 : 660, 0.14);
   }
-  if (e.what === 'fell') {
-    fling(e, own.blood);
-    if (own.blood < 2) spray(e.x, 1, e.z, 16, GORE[own.blood], 5, 0.6, 0.14, [e.vx * 0.5, e.vz * 0.5]);
-    noise(0.12, 0.5 * v, 380);
-    if (v > 0.2 && race.time - cries > 0.12) {
+  if (event.what === 'fell') {
+    fling(event, own.blood);
+    if (own.blood < 2) spray(event.x, 1, event.z, 16, GORE[own.blood], 5, 0.6, 0.14, [event.vx * 0.5, event.vz * 0.5]);
+    noise(0.12, 0.5 * volume, 380);
+    if (volume > 0.2 && race.time - cries > 0.12) {
       cries = race.time;
-      const f = (e.look === 3 ? 420 : 520) + Math.random() * 380;
-      sound(f, 0.32, 'sawtooth', f * 0.45, 0.07 * v);
+      const f = (event.look === 3 ? 420 : 520) + Math.random() * 380;
+      sound(f, 0.32, 'sawtooth', f * 0.45, 0.07 * volume);
     }
     if (mine) shake = Math.max(shake, 0.12);
   }
-  if (e.what === 'pay' && e.pay) {
+  if (event.what === 'pay' && event.pay) {
     score = race.credits;
-    const chained = e.chain > 1;
-    const ways = e.ways?.length ? e.ways.map(w => say(`w_${w}`)).join(' + ') : '';
-    pop(e, `+${e.pay}`, chained);
-    if (e.chain) {
-      sound(440 * 2 ** (Math.min(e.chain, 10) / 12), 0.09, 'square', 880, 0.06);
-      if (ways || chained || e.old)
-        herald([chained ? say('chain', { n: e.chain }) : '', ways, e.old ? say('old') : ''].filter(Boolean).join(' · '));
+    const chained = event.chain > 1;
+    const ways = event.ways?.length ? event.ways.map(w => say(`w_${w}`)).join(' + ') : '';
+    pop(event, `+${event.pay}`, chained);
+    if (event.chain) {
+      sound(440 * 2 ** (Math.min(event.chain, 10) / 12), 0.09, 'square', 880, 0.06);
+      if (ways || chained || event.old)
+        herald([chained ? say('chain', { n: event.chain }) : '', ways, event.old ? say('old') : ''].filter(Boolean).join(' · '));
     }
   }
-  if (e.what === 'crash' && e.hard > 4) {
-    spray(e.x, 0.7, e.z, Math.min(18, e.hard), C1, 6, 0.35, 0.08);
-    noise(0.12 + e.hard * 0.012, Math.min(0.6, e.hard / 26) * v, 600);
-    sound(130, 0.12, 'square', 60, 0.12 * v);
-    if (mine) shake = Math.min(0.5, e.hard / 40);
+  if (event.what === 'crash' && event.hard > 4) {
+    spray(event.x, 0.7, event.z, Math.min(18, event.hard), SPARK_TINT, 6, 0.35, 0.08);
+    noise(0.12 + event.hard * 0.012, Math.min(0.6, event.hard / 26) * volume, 600);
+    sound(130, 0.12, 'square', 60, 0.12 * volume);
+    if (mine) shake = Math.min(0.5, event.hard / 40);
   }
-  if (e.what === 'broke') {
-    const t = race.things.find(q => q.x === e.x && q.z === e.z);
-    if (t) litter.push({ t, vx: e.vx, vz: e.vz, vy: 3 + Math.random() * 3, y: 0, x: 0, z: 0, a: 0, spin: 3 + Math.random() * 6 });
-    noise(0.1, 0.3 * v, 1500);
-    sound(300, 0.08, 'square', 120, 0.07 * v);
+  if (event.what === 'broke') {
+    const thing = race.things.find(q => q.x === event.x && q.z === event.z);
+    if (thing)
+      litter.push({ t: thing, vx: event.vx, vz: event.vz, vy: 3 + Math.random() * 3, y: 0, x: 0, z: 0, a: 0, spin: 3 + Math.random() * 6 });
+    noise(0.1, 0.3 * volume, 1500);
+    sound(300, 0.08, 'square', 120, 0.07 * volume);
   }
-  if (e.what === 'blast' || e.what === 'wreck') {
-    rings.push({ x: e.x, z: e.z, t: 0 });
-    spray(e.x, 1, e.z, 50, C2, 14, 0.7, 0.6);
-    spray(e.x, 1.5, e.z, 30, C3, 6, 1.7, 1);
-    noise(1, 0.9 * v, 220);
-    if (!calm()) shake = Math.max(shake, 0.8 * v);
+  if (event.what === 'blast' || event.what === 'wreck') {
+    rings.push({ x: event.x, z: event.z, t: 0 });
+    spray(event.x, 1, event.z, 50, FIRE_TINT, 14, 0.7, 0.6);
+    spray(event.x, 1.5, event.z, 30, SMOKE_TINT, 6, 1.7, 1);
+    noise(1, 0.9 * volume, 220);
+    if (!calm()) shake = Math.max(shake, 0.8 * volume);
   }
-  if (e.what === 'wreck') {
-    const text = say(e.mine ? 'wrecked' : 'outNow', { who: e.name });
+  if (event.what === 'wreck') {
+    const text = say(event.mine ? 'wrecked' : 'outNow', { who: event.name });
     herald(text, 3);
     urge(text);
   }
-  if (e.what === 'zap') {
-    spray(e.x, 1.2, e.z, 10, C4, 7, 0.3, 0.12);
+  if (event.what === 'zap') {
+    spray(event.x, 1.2, event.z, 10, ZAP_TINT, 7, 0.3, 0.12);
     sound(1800, 0.1, 'sawtooth', 200, 0.08);
   }
-  if (e.what === 'perk') {
-    herald(say(`p_${e.perk}`), 2);
-    tell(say(`p_${e.perk}`));
+  if (event.what === 'perk') {
+    herald(say(`p_${event.perk}`), 2);
+    tell(say(`p_${event.perk}`));
     sound(520, 0.1, 'triangle', 1040, 0.18);
     setTimeout(() => sound(780, 0.12, 'triangle', 1560, 0.16), 90);
   }
-  if (e.what === 'lap' && e.n < race.laps) {
-    const text = say('lapNow', { n: e.n + 1, of: race.laps });
+  if (event.what === 'lap' && event.n < race.laps) {
+    const text = say('lapNow', { n: event.n + 1, of: race.laps });
     herald(text, 2.4);
     urge(text);
     sound(660, 0.2, 'square', 990, 0.12);
   }
-  if (e.what === 'gate') sound(880, 0.07, 'triangle', 1180, 0.1);
-  if (e.what === 'jump' && e.mine) sound(200, 0.4, 'triangle', 500, 0.1);
-  if (e.what === 'land' && e.mine) {
+  if (event.what === 'gate') sound(880, 0.07, 'triangle', 1180, 0.1);
+  if (event.what === 'jump' && event.mine) sound(200, 0.4, 'triangle', 500, 0.1);
+  if (event.what === 'land' && event.mine) {
     noise(0.15, 0.35, 300);
     if (!calm()) shake = 0.2;
   }
-  if (e.what === 'rebuilt' && e.paid) {
+  if (event.what === 'rebuilt' && event.paid) {
     herald(say('rebuilt', { n: REBUILD }), 3);
     urge(say('rebuilt', { n: REBUILD }));
     score = race.credits;
   }
-  if (e.what === 'splash') {
-    spray(e.x, 0.2, e.z, 26, C4, 6, 0.9, 0.5);
-    const k = loud(e);
+  if (event.what === 'splash') {
+    spray(event.x, 0.2, event.z, 26, ZAP_TINT, 6, 0.9, 0.5);
+    const k = loud(event);
     if (k > 0) {
       noise(0.5, 0.5 * k, 700);
       sound(180, 0.4, 'sine', 60, 0.2 * k);
     }
   }
-  if (e.what === 'overboard' && e.mine) {
-    herald(say('overboard', { n: e.seconds }), Math.min(e.seconds, 3));
-    urge(say('overboard', { n: e.seconds }));
+  if (event.what === 'overboard' && event.mine) {
+    herald(say('overboard', { n: event.seconds }), Math.min(event.seconds, 3));
+    urge(say('overboard', { n: event.seconds }));
   }
-  if (e.what === 'ashore' && e.mine) sound(420, 0.2, 'triangle', 640, 0.12);
-  if (e.what === 'tow') {
+  if (event.what === 'ashore' && event.mine) sound(420, 0.2, 'triangle', 640, 0.12);
+  if (event.what === 'tow') {
     herald(say('towed', { n: TOW }));
     score = race.credits;
   }
-  if (e.what === 'over') finish();
+  if (event.what === 'over') finish();
 }
 
 function finish() {
@@ -5440,7 +5456,7 @@ function update(dt) {
         skids.instanceMatrix.needsUpdate = skids.instanceColor.needsUpdate = true;
       }
     if (c.hp < spec(c).hp * 0.35 && Math.random() < (c.wreck ? 0.25 : 0.12))
-      spray(c.x + Math.cos(c.angle) * 1.5, 1.2 + c.y, c.z + Math.sin(c.angle) * 1.5, 1, c.wreck ? C2 : C3, 1.6, 1, 0.42);
+      spray(c.x + Math.cos(c.angle) * 1.5, 1.2 + c.y, c.z + Math.sin(c.angle) * 1.5, 1, c.wreck ? FIRE_TINT : SMOKE_TINT, 1.6, 1, 0.42);
   }
   if (me.hp < spec(me).hp * 0.35 && race.time % 4 < TICK) tell(say('failing'));
 }
@@ -5449,7 +5465,7 @@ function update(dt) {
 function purr() {
   if (!_audio || _audio.state !== 'running') return;
   const on = state === 'playing' && !_muted;
-  const v = Math.abs(ahead(race.me));
+  const speed = Math.abs(ahead(race.me));
   if (!engine_) {
     const gain = _audio.createGain();
     const low = _audio.createBiquadFilter();
@@ -5470,8 +5486,8 @@ function purr() {
       }),
     };
   }
-  const gear = v < 1 ? 0 : (v % 9) / 9;
-  const f = 42 + Math.min(4, Math.floor(v / 9)) * 9 + gear * 46;
+  const gear = speed < 1 ? 0 : (speed % 9) / 9;
+  const f = 42 + Math.min(4, Math.floor(speed / 9)) * 9 + gear * 46;
   for (const [o, k] of engine_.tones) o.frequency.setTargetAtTime(f * k * (race.perks.turbo ? 1.25 : 1), _audio.currentTime, 0.05);
   engine_.low.frequency.setTargetAtTime(isHeld('up') ? 760 : 380, _audio.currentTime, 0.08);
   engine_.gain.gain.setTargetAtTime(on ? 0.075 : 0, _audio.currentTime, 0.06);
@@ -5484,13 +5500,13 @@ function quiet() {
 // A bass line and a kick that hurry when the clock runs low.
 const strum = (t, freq, length, volume, type) => {
   const o = _audio.createOscillator();
-  const v = _audio.createGain();
+  const gain = _audio.createGain();
   o.type = type;
   o.frequency.value = freq;
-  v.gain.setValueAtTime(volume, t);
-  v.gain.exponentialRampToValueAtTime(0.001, t + length);
-  o.connect(v);
-  v.connect(speakers());
+  gain.gain.setValueAtTime(volume, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + length);
+  o.connect(gain);
+  gain.connect(speakers());
   o.start(t);
   o.stop(t + length);
 };
@@ -5506,28 +5522,28 @@ function drums() {
   if (beat_.next < now) beat_.next = now + 0.03;
   while (beat_.next < now + 0.12) {
     const t = beat_.next;
-    const b = beat_.n++;
-    const root = 55 * 2 ** ([0, 0, 3, 5, 0, 0, 7, 6][(b >> 4) % 8] / 12);
-    if ([0, 3, 6, 8, 11, 14].includes(b % 16)) strum(t, root * (b % 16 === 6 ? 2 : 1), 0.16, 0.11, 'sawtooth');
-    if (b % 4 === 0) {
+    const beat = beat_.n++;
+    const root = 55 * 2 ** ([0, 0, 3, 5, 0, 0, 7, 6][(beat >> 4) % 8] / 12);
+    if ([0, 3, 6, 8, 11, 14].includes(beat % 16)) strum(t, root * (beat % 16 === 6 ? 2 : 1), 0.16, 0.11, 'sawtooth');
+    if (beat % 4 === 0) {
       const o = _audio.createOscillator();
-      const g = _audio.createGain();
+      const gain = _audio.createGain();
       o.frequency.setValueAtTime(140, t);
       o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
-      g.gain.setValueAtTime(0.2, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
-      o.connect(g);
-      g.connect(speakers());
+      gain.gain.setValueAtTime(0.2, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+      o.connect(gain);
+      gain.connect(speakers());
       o.start(t);
       o.stop(t + 0.15);
     }
-    if (b % 16 === 12 || b % 16 === 4) strum(t, 190, 0.05, 0.06, 'square');
+    if (beat % 16 === 12 || beat % 16 === 4) strum(t, 190, 0.05, 0.06, 'square');
     beat_.next += step;
   }
 }
 
-const _T = new THREE.Matrix4();
-const _P = new THREE.Vector3();
+const _flying = new THREE.Matrix4();
+const _flyingAt = new THREE.Vector3();
 function draw(dt) {
   formPad();
   const { me } = race;
@@ -5537,20 +5553,20 @@ function draw(dt) {
   document.body.classList.toggle('playing', going);
   document.body.classList.toggle('hurt', me.hp < me.tune.hp * 0.35);
   // Cars, a little ahead of the rules' last step so that they move evenly on any screen.
-  for (const [c, v] of views) {
-    v.position.set(c.x + c.vx * ahead_, c.y, c.z + c.vz * ahead_);
-    const slide = c.vz * Math.cos(c.angle) - c.vx * Math.sin(c.angle);
-    const pull = going ? ahead(c) - (v.was ?? 0) : 0;
-    v.was = ahead(c);
-    v.lean = ease(v.lean, clamp(slide * 0.02, -0.14, 0.14), 8);
-    v.dip = ease(v.dip, c.y > 0 ? clamp(c.vy * 0.04, -0.3, 0.3) : clamp(pull * 0.12, -0.05, 0.05), 6);
-    v.rotation.set(v.lean, -c.angle, v.dip, 'YXZ');
-    if (going) for (const w_ of v.wheels) w_.rotation.z -= (ahead(c) * dt) / 0.36;
-    dent(v, c.dents);
-    if (v.spikes) v.spikes.visible = !!race.perks.spikes;
-    if (c.wreck && !v.burnt) {
-      v.burnt = true;
-      v.traverse(o => {
+  for (const [car, model] of views) {
+    model.position.set(car.x + car.vx * ahead_, car.y, car.z + car.vz * ahead_);
+    const slide = car.vz * Math.cos(car.angle) - car.vx * Math.sin(car.angle);
+    const pull = going ? ahead(car) - (model.was ?? 0) : 0;
+    model.was = ahead(car);
+    model.lean = ease(model.lean, clamp(slide * 0.02, -0.14, 0.14), 8);
+    model.dip = ease(model.dip, car.y > 0 ? clamp(car.vy * 0.04, -0.3, 0.3) : clamp(pull * 0.12, -0.05, 0.05), 6);
+    model.rotation.set(model.lean, -car.angle, model.dip, 'YXZ');
+    if (going) for (const w_ of model.wheels) w_.rotation.z -= (ahead(car) * dt) / 0.36;
+    dent(model, car.dents);
+    if (model.spikes) model.spikes.visible = !!race.perks.spikes;
+    if (car.wreck && !model.burnt) {
+      model.burnt = true;
+      model.traverse(o => {
         if (o.isMesh) o.material = scorched;
       });
     }
@@ -5593,67 +5609,71 @@ function draw(dt) {
   sky.position.copy(camera.position);
   drawPeople(dt, race, camera.position, going);
   // Broken things fly off as one, turning as they go, and stay where they come to rest.
-  for (const l of litter)
-    if (going && !l.still) {
-      l.vy -= 14 * dt;
-      l.y += l.vy * dt;
-      l.x += l.vx * dt;
-      l.z += l.vz * dt;
-      l.a += l.spin * dt;
-      if (l.y < 0.15 && l.vy < 0) {
-        l.y = 0.15;
-        l.vy *= -0.3;
-        l.vx *= 0.6;
-        l.vz *= 0.6;
-        l.spin *= 0.5;
-        if (Math.hypot(l.vx, l.vz) < 0.5) {
-          l.still = true;
-          l.a = Math.PI / 2;
+  for (const flung of litter)
+    if (going && !flung.still) {
+      flung.vy -= 14 * dt;
+      flung.y += flung.vy * dt;
+      flung.x += flung.vx * dt;
+      flung.z += flung.vz * dt;
+      flung.a += flung.spin * dt;
+      if (flung.y < 0.15 && flung.vy < 0) {
+        flung.y = 0.15;
+        flung.vy *= -0.3;
+        flung.vx *= 0.6;
+        flung.vz *= 0.6;
+        flung.spin *= 0.5;
+        if (Math.hypot(flung.vx, flung.vz) < 0.5) {
+          flung.still = true;
+          flung.a = Math.PI / 2;
         }
       }
-      const wild = Math.atan2(l.vz, l.vx);
-      _T.compose(_P.set(l.t.x + l.x, l.y, l.t.z + l.z), _Q.setFromEuler(_E.set(0, -wild, -l.a, 'YZX')), S3.set(1, 1, 1));
+      const wild = Math.atan2(flung.vz, flung.vx);
+      _flying.compose(
+        _flyingAt.set(flung.t.x + flung.x, flung.y, flung.t.z + flung.z),
+        _Q.setFromEuler(_E.set(0, -wild, -flung.a, 'YZX')),
+        S3.set(1, 1, 1),
+      );
       _E.order = 'XYZ';
-      for (const [k, n, f, y, s, sx, sy, sz] of l.t.parts) {
-        props[k].setMatrixAt(n, _A.multiplyMatrices(_T, _B.compose(V3.set(f, y, s), _Q.identity(), S3.set(sx, sy, sz))));
+      for (const [k, n, f, y, s, sx, sy, sz] of flung.t.parts) {
+        props[k].setMatrixAt(n, _part.multiplyMatrices(_flying, _step.compose(V3.set(f, y, s), _Q.identity(), S3.set(sx, sy, sz))));
         props[k].instanceMatrix.needsUpdate = true;
       }
     }
   let n = 0;
-  for (const b of race.blood)
+  for (const stain of race.blood)
     for (let k = 0; k < 6 && own.blood < 2; k++) {
-      const r = Math.min(1, (race.time - b.at) * 2 + 0.2);
-      const a = b.x * 9 + k * 2.2;
+      const r = Math.min(1, (race.time - stain.at) * 2 + 0.2);
+      const a = stain.x * 9 + k * 2.2;
       const d = k ? 0.6 + k * 0.24 : 0;
       blots.setMatrixAt(
         n,
-        place(b.x + Math.cos(a) * d * r, 0.03 + n * 0.00005, b.z + Math.sin(a) * d * r, 0, (k ? 0.5 - k * 0.05 : 1) * r),
+        place(stain.x + Math.cos(a) * d * r, 0.03 + n * 0.00005, stain.z + Math.sin(a) * d * r, 0, (k ? 0.5 - k * 0.05 : 1) * r),
       );
       blots.setColorAt(n++, GORE[own.blood]);
     }
   blots.count = n;
   blots.instanceMatrix.needsUpdate = blots.instanceColor.needsUpdate = true;
   n = 0;
-  for (const b of race.barrels) {
-    const y = b.back ? -5 : 1 + (calm() ? 0 : Math.sin(race.time * 3 + b.x) * 0.12);
+  for (const barrel of race.barrels) {
+    const y = barrel.back ? -5 : 1 + (calm() ? 0 : Math.sin(race.time * 3 + barrel.x) * 0.12);
     for (const [dy, h, r, color] of [
       [0, 1.3, 1, PALETTE.magenta],
       [0.35, 0.16, 1.06, '#ffffff'],
       [-0.35, 0.16, 1.06, '#ffffff'],
     ]) {
-      barrelViews.setMatrixAt(n, place(b.x, y + dy, b.z, 0, r, h, r));
+      barrelViews.setMatrixAt(n, place(barrel.x, y + dy, barrel.z, 0, r, h, r));
       barrelViews.setColorAt(n++, TINT.set(color));
     }
   }
   barrelViews.count = n;
   barrelViews.instanceMatrix.needsUpdate = barrelViews.instanceColor.needsUpdate = true;
   if (going)
-    for (const s of sparks) {
-      s.t += dt;
-      s.x += s.vx * dt;
-      s.y = Math.max(0.05, s.y + s.vy * dt);
-      s.z += s.vz * dt;
-      s.vy -= (s.color === C3 ? -1 : 11) * dt;
+    for (const spark of sparks) {
+      spark.t += dt;
+      spark.x += spark.vx * dt;
+      spark.y = Math.max(0.05, spark.y + spark.vy * dt);
+      spark.z += spark.vz * dt;
+      spark.vy -= (spark.color === SMOKE_TINT ? -1 : 11) * dt;
     }
   sparks = sparks.filter(s => s.t < s.life);
   sparks.forEach((s, k) => {
@@ -5727,54 +5747,55 @@ function dials(going) {
     bar.style.width = `${(race.perks[k] / PERKS[k]) * 100}%`;
   });
   // The map: streets, the track, people, rivals and the next gate, turned with the car.
-  const c = $('map').getContext('2d');
+  const ink = $('map').getContext('2d');
   const k = 36 / TILE;
-  const z_ = 0.105;
-  c.save();
-  c.clearRect(0, 0, 180, 180);
-  c.translate(90, 112);
-  c.rotate(-Math.PI / 2 - eye.turn);
-  c.scale(z_, z_);
-  c.drawImage(mapBase, -me.x * k, -me.z * k);
-  c.fillStyle = css(mix(C_.slab, BG, 0.45));
-  for (const h of race.city.buildings) c.fillRect((h.x * TILE - me.x) * k, (h.y * TILE - me.z) * k, h.w * 36, h.h * 36);
-  c.strokeStyle = PALETTE.yellow;
-  c.globalAlpha = 0.6;
-  c.lineWidth = 16;
-  c.beginPath();
+  const zoom = 0.105;
+  ink.save();
+  ink.clearRect(0, 0, 180, 180);
+  ink.translate(90, 112);
+  ink.rotate(-Math.PI / 2 - eye.turn);
+  ink.scale(zoom, zoom);
+  ink.drawImage(mapBase, -me.x * k, -me.z * k);
+  ink.fillStyle = css(mix(GROUND.slab, BG, 0.45));
+  for (const house of race.city.buildings)
+    ink.fillRect((house.x * TILE - me.x) * k, (house.y * TILE - me.z) * k, house.w * 36, house.h * 36);
+  ink.strokeStyle = PALETTE.yellow;
+  ink.globalAlpha = 0.6;
+  ink.lineWidth = 16;
+  ink.beginPath();
   race.path.forEach((n, i) => {
     const p = crossing(race.city, n);
-    c[i ? 'lineTo' : 'moveTo']((p.x - me.x) * k, (p.z - me.z) * k);
+    ink[i ? 'lineTo' : 'moveTo']((p.x - me.x) * k, (p.z - me.z) * k);
   });
-  c.closePath();
-  c.stroke();
-  c.globalAlpha = 1;
+  ink.closePath();
+  ink.stroke();
+  ink.globalAlpha = 1;
   const dot = (o, color, r) => {
-    c.fillStyle = color;
-    c.beginPath();
-    c.arc((o.x - me.x) * k, (o.z - me.z) * k, r / z_, 0, 7);
-    c.fill();
+    ink.fillStyle = color;
+    ink.beginPath();
+    ink.arc((o.x - me.x) * k, (o.z - me.z) * k, r / zoom, 0, 7);
+    ink.fill();
   };
   for (const p of race.people) dot(p, FG, 1.4);
   for (const b of race.barrels) if (!b.back) dot(b, PALETTE.magenta, 2);
   dot(crossing(race.city, race.path[me.next]), PALETTE.yellow, 5);
   for (const q of race.cars) if (q !== me && !q.wreck) dot(q, PALETTE.red, 4);
-  c.restore();
-  c.fillStyle = PALETTE.accent;
-  c.beginPath();
-  c.moveTo(90, 104);
-  c.lineTo(96, 119);
-  c.lineTo(84, 119);
-  c.fill();
+  ink.restore();
+  ink.fillStyle = PALETTE.accent;
+  ink.beginPath();
+  ink.moveTo(90, 104);
+  ink.lineTo(96, 119);
+  ink.lineTo(84, 119);
+  ink.fill();
 }
 
 // ---- The garage, on the title screen --------------------------------------------------------------
 function buildGarage() {
   const button = (box, act) => {
-    const b = document.createElement('button');
-    b.onclick = act;
-    $(box).append(b);
-    return b;
+    const button = document.createElement('button');
+    button.onclick = act;
+    $(box).append(button);
+    return button;
   };
   for (const n of [0, 1, 2])
     button('grades', () => {

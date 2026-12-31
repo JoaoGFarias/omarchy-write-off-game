@@ -5,8 +5,8 @@ let limbs;
 let heads;
 let bodies = [];
 let drawn = [0, 0];
-const _A = new THREE.Matrix4();
-const _B = new THREE.Matrix4();
+const _part = new THREE.Matrix4();
+const _step = new THREE.Matrix4();
 const _E = new THREE.Euler();
 const _Q = new THREE.Quaternion();
 const SKIN_ = SKINS.map(c => new THREE.Color(c));
@@ -32,13 +32,13 @@ function readyPeople() {
 function piece(mesh, k, base, f, y, s, pitch, roll_, sx, sy, sz, drop, color) {
   const n = drawn[k];
   if (n >= mesh.instanceMatrix.count) return;
-  _B.compose(V3.set(f, y, s), _Q.setFromEuler(_E.set(roll_, 0, pitch)), S3.set(1, 1, 1));
-  _A.multiplyMatrices(base, _B);
-  _B.makeTranslation(0, drop, 0);
-  _A.multiply(_B);
-  _B.makeScale(sx, sy, sz);
-  _A.multiply(_B);
-  mesh.setMatrixAt(n, _A);
+  _step.compose(V3.set(f, y, s), _Q.setFromEuler(_E.set(roll_, 0, pitch)), S3.set(1, 1, 1));
+  _part.multiplyMatrices(base, _step);
+  _step.makeTranslation(0, drop, 0);
+  _part.multiply(_step);
+  _step.makeScale(sx, sy, sz);
+  _part.multiply(_step);
+  mesh.setMatrixAt(n, _part);
   mesh.setColorAt(n, color);
   drawn[k]++;
 }
@@ -51,42 +51,42 @@ function figure(base, look, tone, swing, arms, only = -1, size = 1) {
   const old = look === 3;
   const stoop = old ? -0.32 : 0;
   const on = k => only < 0 || only === k;
-  const L = (...a) => piece(limbs, 0, base, ...a);
-  const H = (...a) => piece(heads, 1, base, ...a);
+  const limb = (...a) => piece(limbs, 0, base, ...a);
+  const head = (...a) => piece(heads, 1, base, ...a);
   const low = old ? 0.93 : 1;
-  if (on(0)) L(0, 0.86 * low, 0, stoop, 0, 0.36, 0.31, 0.5, 0.3, cloth);
+  if (on(0)) limb(0, 0.86 * low, 0, stoop, 0, 0.36, 0.31, 0.5, 0.3, cloth);
   if (on(1)) {
     const f = old ? 0.24 : 0.02;
-    H(f, 1.62 * low, 0, 0, 0, 0.29, 0.34, 0.28, 0, skin);
-    H(f - 0.04, 1.7 * low, 0, 0, 0, 0.31, 0.26, 0.31, 0, old ? GREY_ : HAIR_[(tone >> 2) % 4]);
-    if (look === 2) H(f + 0.02, 1.76 * low, 0, 0, 0, 0.4, 0.16, 0.36, 0, TINT.set(PALETTE.yellow));
+    head(f, 1.62 * low, 0, 0, 0, 0.29, 0.34, 0.28, 0, skin);
+    head(f - 0.04, 1.7 * low, 0, 0, 0, 0.31, 0.26, 0.31, 0, old ? GREY_ : HAIR_[(tone >> 2) % 4]);
+    if (look === 2) head(f + 0.02, 1.76 * low, 0, 0, 0, 0.4, 0.16, 0.36, 0, TINT.set(PALETTE.yellow));
   }
-  if (on(2)) L(old ? 0.18 : 0, 1.38 * low, 0.27, arms ?? -swing * 0.9, arms ? 0.5 : 0.08, 0.13, 0.3, 0.13, -0.27, arms ? skin : cloth);
-  if (on(3)) L(old ? 0.18 : 0, 1.38 * low, -0.27, arms ?? swing * 0.9, arms ? -0.5 : -0.08, 0.13, 0.3, 0.13, -0.27, arms ? skin : cloth);
-  if (on(4)) L(0, 0.84 * low, 0.12, swing, 0, 0.17, 0.4, 0.18, -0.4, leg);
-  if (on(5)) L(0, 0.84 * low, -0.12, -swing, 0, 0.17, 0.4, 0.18, -0.4, leg);
-  if (on(6) && old) L(0.42, 0.95, 0.3, 0.15, 0, 0.05, 0.45, 0.05, -0.42, TINT.set('#6b3f22'));
-  if (on(6) && look === 1) L(0.05 - swing * 0.3, 0.72, 0.36, 0, 0, 0.36, 0.15, 0.1, 0, LEG_[1]);
+  if (on(2)) limb(old ? 0.18 : 0, 1.38 * low, 0.27, arms ?? -swing * 0.9, arms ? 0.5 : 0.08, 0.13, 0.3, 0.13, -0.27, arms ? skin : cloth);
+  if (on(3)) limb(old ? 0.18 : 0, 1.38 * low, -0.27, arms ?? swing * 0.9, arms ? -0.5 : -0.08, 0.13, 0.3, 0.13, -0.27, arms ? skin : cloth);
+  if (on(4)) limb(0, 0.84 * low, 0.12, swing, 0, 0.17, 0.4, 0.18, -0.4, leg);
+  if (on(5)) limb(0, 0.84 * low, -0.12, -swing, 0, 0.17, 0.4, 0.18, -0.4, leg);
+  if (on(6) && old) limb(0.42, 0.95, 0.3, 0.15, 0, 0.05, 0.45, 0.05, -0.42, TINT.set('#6b3f22'));
+  if (on(6) && look === 1) limb(0.05 - swing * 0.3, 0.72, 0.36, 0, 0, 0.36, 0.15, 0.1, 0, LEG_[1]);
 }
 
 // Someone was hit: they fly on whole, or in pieces when it was hard. With no blood chosen, they only tumble.
-function fling(e, gore) {
-  const pace = Math.hypot(e.vx, e.vz);
+function fling(event, gore) {
+  const pace = Math.hypot(event.vx, event.vz);
   const tone = Math.floor(Math.random() * 16);
-  const apart = gore < 2 && (pace > 17 || e.how === 'blast');
-  const up = e.how === 'zap' ? 6 : 3 + pace * 0.22;
+  const apart = gore < 2 && (pace > 17 || event.how === 'blast');
+  const up = event.how === 'zap' ? 6 : 3 + pace * 0.22;
   const one = part => ({
-    x: e.x,
+    x: event.x,
     y: 0.9,
-    z: e.z,
-    vx: e.vx * 0.85 + (Math.random() - 0.5) * (part >= 0 ? 7 : 2),
+    z: event.z,
+    vx: event.vx * 0.85 + (Math.random() - 0.5) * (part >= 0 ? 7 : 2),
     vy: up * (0.7 + Math.random() * 0.6),
-    vz: e.vz * 0.85 + (Math.random() - 0.5) * (part >= 0 ? 7 : 2),
+    vz: event.vz * 0.85 + (Math.random() - 0.5) * (part >= 0 ? 7 : 2),
     a: Math.random() * 6.28,
     b: 0,
     spin: 5 + Math.random() * 9,
-    turn: -e.angle,
-    look: e.look,
+    turn: -event.angle,
+    look: event.look,
     tone,
     part,
     t: 0,
@@ -103,49 +103,53 @@ function drawPeople(dt, race, eyeAt, moving) {
   const ice = !!race.perks.frozen;
   const big = race.perks.big ? 1.7 : 1;
   const near = race.people.filter(p => (p.x - eyeAt.x) ** 2 + (p.z - eyeAt.z) ** 2 < 130 ** 2);
-  for (const p of near) {
-    p.tone ??= Math.floor(Math.abs(p.x * 7 + p.z * 13)) % 16;
-    const run = p.state === 'flee';
-    const t = race.time * (run ? 15 : 7) + p.tone;
+  for (const person of near) {
+    person.tone ??= Math.floor(Math.abs(person.x * 7 + person.z * 13)) % 16;
+    const run = person.state === 'flee';
+    const t = race.time * (run ? 15 : 7) + person.tone;
     const swing = ice || (race.count > 0 && !run) ? 0 : Math.sin(t) * (run ? 0.95 : 0.5);
-    _M.compose(V3.set(p.x, run && !ice ? Math.abs(Math.sin(t)) * 0.08 : 0, p.z), _Q.setFromAxisAngle(UP, -p.angle), S3.set(big, big, big));
-    figure(_M.clone(), p.look, p.tone, swing, run ? 2.7 + Math.sin(t * 1.3) * 0.25 : null);
+    _figure.compose(
+      V3.set(person.x, run && !ice ? Math.abs(Math.sin(t)) * 0.08 : 0, person.z),
+      _Q.setFromAxisAngle(UP, -person.angle),
+      S3.set(big, big, big),
+    );
+    figure(_figure.clone(), person.look, person.tone, swing, run ? 2.7 + Math.sin(t * 1.3) * 0.25 : null);
   }
-  for (const b of bodies) {
-    if (moving && !b.still) {
-      b.t += dt;
-      b.vy -= 15 * dt;
-      b.x += b.vx * dt;
-      b.y += b.vy * dt;
-      b.z += b.vz * dt;
-      b.b += b.spin * dt;
-      const floor = b.part >= 0 ? 0.15 : 0.22;
-      if (b.y < floor) {
-        b.y = floor;
-        if (b.vy < -4) {
-          b.vy *= -0.35;
-          b.spin *= 0.6;
+  for (const body of bodies) {
+    if (moving && !body.still) {
+      body.t += dt;
+      body.vy -= 15 * dt;
+      body.x += body.vx * dt;
+      body.y += body.vy * dt;
+      body.z += body.vz * dt;
+      body.b += body.spin * dt;
+      const floor = body.part >= 0 ? 0.15 : 0.22;
+      if (body.y < floor) {
+        body.y = floor;
+        if (body.vy < -4) {
+          body.vy *= -0.35;
+          body.spin *= 0.6;
         } else {
-          b.vy = 0;
-          b.b = Math.round(b.b / Math.PI - 0.5) * Math.PI + Math.PI / 2;
+          body.vy = 0;
+          body.b = Math.round(body.b / Math.PI - 0.5) * Math.PI + Math.PI / 2;
         }
-        b.vx *= 0.55;
-        b.vz *= 0.55;
-        if (Math.hypot(b.vx, b.vz) < 0.4 && !b.vy) b.still = true;
+        body.vx *= 0.55;
+        body.vz *= 0.55;
+        if (Math.hypot(body.vx, body.vz) < 0.4 && !body.vy) body.still = true;
       }
-      const wall = inWall(race.city, { x: b.x, z: b.z, r: 0.2 }, t => t === BUILDING);
-      if (wall && b.y < 12) {
-        b.x += wall.nx * wall.deep;
-        b.z += wall.nz * wall.deep;
-        b.vx *= -0.3;
-        b.vz *= -0.3;
+      const wall = inWall(race.city, { x: body.x, z: body.z, r: 0.2 }, t => t === BUILDING);
+      if (wall && body.y < 12) {
+        body.x += wall.nx * wall.deep;
+        body.z += wall.nz * wall.deep;
+        body.vx *= -0.3;
+        body.vz *= -0.3;
       }
     }
-    if ((b.x - eyeAt.x) ** 2 + (b.z - eyeAt.z) ** 2 > 110 ** 2) continue;
-    _M.compose(V3.set(b.x, b.y, b.z), _Q.setFromEuler(_E.set(0, b.turn, b.b, 'YZX')), S3.set(1, 1, 1));
+    if ((body.x - eyeAt.x) ** 2 + (body.z - eyeAt.z) ** 2 > 110 ** 2) continue;
+    _figure.compose(V3.set(body.x, body.y, body.z), _Q.setFromEuler(_E.set(0, body.turn, body.b, 'YZX')), S3.set(1, 1, 1));
     _E.order = 'XYZ';
-    const base = _M.clone().multiply(_B.makeTranslation(0, -(b.part >= 0 ? HOLD[b.part] : 0.95), 0));
-    figure(base, b.look, b.tone, b.part >= 0 ? 0 : 0.6, null, b.part);
+    const base = _figure.clone().multiply(_step.makeTranslation(0, -(body.part >= 0 ? HOLD[body.part] : 0.95), 0));
+    figure(base, body.look, body.tone, body.part >= 0 ? 0 : 0.6, null, body.part);
   }
   [limbs, heads].forEach((m, k) => {
     m.count = drawn[k];
@@ -153,4 +157,4 @@ function drawPeople(dt, race, eyeAt, moving) {
   });
 }
 
-const _M = new THREE.Matrix4();
+const _figure = new THREE.Matrix4();

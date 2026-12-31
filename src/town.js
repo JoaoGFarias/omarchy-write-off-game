@@ -4,7 +4,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const mix = (a, b, k) => new THREE.Color(a).lerp(new THREE.Color(b), k);
 const BG = PALETTE.background;
 const FG = PALETTE.foreground;
-const C_ = {
+const GROUND = {
   tar: mix(BG, FG, DARK ? 0.1 : 0.42),
   slab: mix(BG, FG, DARK ? 0.3 : 0.2),
   line: mix(BG, FG, DARK ? 0.75 : 0.02),
@@ -34,84 +34,86 @@ const std = (color, more = {}) => new THREE.MeshStandardMaterial({ color, roughn
 
 // The ground, painted once: tar, kerbs, lines, crossings, grass and water.
 function groundPicture(city) {
-  const P = 36;
-  const cv = document.createElement('canvas');
-  const c = cv.getContext('2d');
-  cv.width = W * P;
-  cv.height = H * P;
+  const tilePixels = 36;
+  const canvas = document.createElement('canvas');
+  const ink = canvas.getContext('2d');
+  canvas.width = W * tilePixels;
+  canvas.height = H * tilePixels;
   const luck = dice(99);
-  const paint = [C_.sea, C_.tar, C_.slab, C_.slab, C_.grass, C_.yard].map(css);
+  const paint = [GROUND.sea, GROUND.tar, GROUND.slab, GROUND.slab, GROUND.grass, GROUND.yard].map(css);
   for (let r = 0; r < H; r++)
     for (let k = 0; k < W; k++) {
       const t = city.tiles[r * W + k];
-      c.fillStyle = paint[t];
-      c.fillRect(k * P, r * P, P, P);
+      ink.fillStyle = paint[t];
+      ink.fillRect(k * tilePixels, r * tilePixels, tilePixels, tilePixels);
       if (t === PAVEMENT || t === BUILDING) {
-        c.strokeStyle = css(mix(C_.slab, BG, 0.22));
-        c.lineWidth = 1;
-        for (const d of [0, P / 2]) {
-          c.strokeRect(k * P + d, r * P, P / 2, P / 2);
-          c.strokeRect(k * P + d, r * P + P / 2, P / 2, P / 2);
+        ink.strokeStyle = css(mix(GROUND.slab, BG, 0.22));
+        ink.lineWidth = 1;
+        for (const d of [0, tilePixels / 2]) {
+          ink.strokeRect(k * tilePixels + d, r * tilePixels, tilePixels / 2, tilePixels / 2);
+          ink.strokeRect(k * tilePixels + d, r * tilePixels + tilePixels / 2, tilePixels / 2, tilePixels / 2);
         }
       } else
         for (let n = 0; n < 16; n++) {
-          c.fillStyle = css(mix(t === ROAD ? C_.tar : t === PARK ? C_.grass : t === YARD ? C_.yard : C_.sea, luck(2) ? FG : BG, 0.09));
-          c.fillRect(k * P + luck(P), r * P + luck(P), 1 + luck(t === WATER ? 7 : 2), 1 + luck(2));
+          ink.fillStyle = css(
+            mix(t === ROAD ? GROUND.tar : t === PARK ? GROUND.grass : t === YARD ? GROUND.yard : GROUND.sea, luck(2) ? FG : BG, 0.09),
+          );
+          ink.fillRect(k * tilePixels + luck(tilePixels), r * tilePixels + luck(tilePixels), 1 + luck(t === WATER ? 7 : 2), 1 + luck(2));
         }
     }
-  const line = css(C_.line);
-  c.fillStyle = line;
+  const line = css(GROUND.line);
+  ink.fillStyle = line;
   for (let n = 0; n < city.xs.length * city.ys.length; n++)
     for (const way of [0, 1]) {
       const m = onward(city, n, way);
       if (m < 0) continue;
       const a = crossing(city, n);
       const b = crossing(city, m);
-      const k = P / TILE;
+      const k = tilePixels / TILE;
       const long = (Math.abs(a.x - b.x) + Math.abs(a.z - b.z)) * k;
-      c.save();
-      c.translate(a.x * k, a.z * k);
-      if (way) c.rotate(Math.PI / 2);
-      c.globalAlpha = 0.75;
-      for (let d = 2.1 * P; d < long - 2.1 * P; d += 40) c.fillRect(d, -1.5, 20, 3);
-      c.globalAlpha = 0.6;
-      for (const d of [1.15 * P, long - 1.75 * P])
-        for (let s = (-1.8 * P) / 2 - 1; s < (1.8 * P) / 2; s += 12) c.fillRect(d, s, 0.6 * P, 6);
-      c.restore();
+      ink.save();
+      ink.translate(a.x * k, a.z * k);
+      if (way) ink.rotate(Math.PI / 2);
+      ink.globalAlpha = 0.75;
+      for (let d = 2.1 * tilePixels; d < long - 2.1 * tilePixels; d += 40) ink.fillRect(d, -1.5, 20, 3);
+      ink.globalAlpha = 0.6;
+      for (const d of [1.15 * tilePixels, long - 1.75 * tilePixels])
+        for (let s = (-1.8 * tilePixels) / 2 - 1; s < (1.8 * tilePixels) / 2; s += 12) ink.fillRect(d, s, 0.6 * tilePixels, 6);
+      ink.restore();
     }
-  c.globalAlpha = 1;
-  c.strokeStyle = css(mix(C_.slab, FG, 0.35));
-  c.lineWidth = 4; // kerbs
+  ink.globalAlpha = 1;
+  ink.strokeStyle = css(mix(GROUND.slab, FG, 0.35));
+  ink.lineWidth = 4; // kerbs
   for (let r = 1; r < H - 1; r++)
     for (let k = 1; k < W - 1; k++)
       if (city.tiles[r * W + k] === ROAD) {
-        c.beginPath();
+        ink.beginPath();
         if (city.tiles[r * W + k - 1] !== ROAD) {
-          c.moveTo(k * P, r * P);
-          c.lineTo(k * P, r * P + P);
+          ink.moveTo(k * tilePixels, r * tilePixels);
+          ink.lineTo(k * tilePixels, r * tilePixels + tilePixels);
         }
         if (city.tiles[r * W + k + 1] !== ROAD) {
-          c.moveTo(k * P + P, r * P);
-          c.lineTo(k * P + P, r * P + P);
+          ink.moveTo(k * tilePixels + tilePixels, r * tilePixels);
+          ink.lineTo(k * tilePixels + tilePixels, r * tilePixels + tilePixels);
         }
         if (city.tiles[r * W - W + k] !== ROAD) {
-          c.moveTo(k * P, r * P);
-          c.lineTo(k * P + P, r * P);
+          ink.moveTo(k * tilePixels, r * tilePixels);
+          ink.lineTo(k * tilePixels + tilePixels, r * tilePixels);
         }
         if (city.tiles[r * W + W + k] !== ROAD) {
-          c.moveTo(k * P, r * P + P);
-          c.lineTo(k * P + P, r * P + P);
+          ink.moveTo(k * tilePixels, r * tilePixels + tilePixels);
+          ink.lineTo(k * tilePixels + tilePixels, r * tilePixels + tilePixels);
         }
-        c.stroke();
+        ink.stroke();
       }
-  return cv;
+  return canvas;
 }
 
-const sidesOf = h => {
-  const x0 = h.x * TILE + 0.3;
-  const z0 = h.y * TILE + 0.3;
-  const x1 = (h.x + h.w) * TILE - 0.3;
-  const z1 = (h.y + h.h) * TILE - 0.3;
+const sidesOf = house => {
+  const x0 = house.x * TILE + 0.3;
+  const z0 = house.y * TILE + 0.3;
+  const x1 = (house.x + house.w) * TILE - 0.3;
+  const z1 = (house.y + house.h) * TILE - 0.3;
   return [
     [x0, z1, x1, z1, 0, 1],
     [x1, z1, x1, z0, 1, 0],
@@ -145,17 +147,17 @@ function buildTown(city) {
   town.add(ground);
   const sea = new THREE.Mesh(
     new THREE.PlaneGeometry(W * TILE + 900, H * TILE + 900).rotateX(-Math.PI / 2),
-    new THREE.MeshStandardMaterial({ color: C_.sea, roughness: 0.95 }),
+    new THREE.MeshStandardMaterial({ color: GROUND.sea, roughness: 0.95 }),
   );
   sea.position.set((W * TILE) / 2, -0.3, (H * TILE) / 2);
   town.add(sea);
   // Walls with lit windows, all houses in one shape; roofs with a rim, a hut and some pipes.
-  const cv = document.createElement('canvas');
+  const facade = document.createElement('canvas');
   const lit = document.createElement('canvas');
-  for (const q of [cv, lit]) {
+  for (const q of [facade, lit]) {
     q.width = q.height = 64;
   }
-  const a = cv.getContext('2d');
+  const a = facade.getContext('2d');
   const b = lit.getContext('2d');
   a.fillStyle = '#ffffff';
   a.fillRect(0, 0, 64, 64);
@@ -185,15 +187,15 @@ function buildTown(city) {
   const tops = [mix(FG, PALETTE.red, 0.45), mix(FG, PALETTE.blue, 0.45), mix(FG, PALETTE.yellow, 0.35), mix(FG, BG, 0.35)].map(c =>
     c.lerp(new THREE.Color(BG), DARK ? 0.45 : 0.15),
   );
-  for (const h of city.buildings) {
-    const x0 = h.x * TILE + 0.3;
-    const z0 = h.y * TILE + 0.3;
-    const x1 = (h.x + h.w) * TILE - 0.3;
-    const z1 = (h.y + h.h) * TILE - 0.3;
-    const up = 5 + h.tall * 3.2;
-    const c = tops[h.look];
-    h.up = up;
-    for (const [ax, az, bx, bz, nx, nz] of sidesOf(h)) {
+  for (const house of city.buildings) {
+    const x0 = house.x * TILE + 0.3;
+    const z0 = house.y * TILE + 0.3;
+    const x1 = (house.x + house.w) * TILE - 0.3;
+    const z1 = (house.y + house.h) * TILE - 0.3;
+    const up = 5 + house.tall * 3.2;
+    const roofColour = tops[house.look];
+    house.up = up;
+    for (const [ax, az, bx, bz, nx, nz] of sidesOf(house)) {
       const long = Math.round(Math.hypot(bx - ax, bz - az) / 4);
       const t = Math.max(1, Math.round(up / 4));
       for (const [x, y, z, u, v] of [
@@ -207,15 +209,15 @@ function buildTown(city) {
         pos.push(x, y, z);
         nor.push(nx, 0, nz);
         uv.push(u, v);
-        col.push(c.r, c.g, c.b);
+        col.push(roofColour.r, roofColour.g, roofColour.b);
       }
     }
     roofs.push(
-      [(x0 + x1) / 2, up, (z0 + z1) / 2, x1 - x0, 0.3, z1 - z0, c, 1],
-      [(x0 + x1) / 2, up + 0.25, (z0 + z1) / 2, x1 - x0 - 0.8, 0.3, z1 - z0 - 0.8, c, 0.72],
+      [(x0 + x1) / 2, up, (z0 + z1) / 2, x1 - x0, 0.3, z1 - z0, roofColour, 1],
+      [(x0 + x1) / 2, up + 0.25, (z0 + z1) / 2, x1 - x0 - 0.8, 0.3, z1 - z0 - 0.8, roofColour, 0.72],
     );
-    if (h.w > 2 && h.h > 1) roofs.push([x0 + 2.6, up + 1, z0 + 2.4, 2.4, 1.6, 2, c, 1.15]);
-    if (h.w * h.h > 7) for (const d of [0, 1.6]) roofs.push([x1 - 2 - d, up + 0.7, z1 - 2.2, 1.1, 0.9, 1.6, c, 0.95]);
+    if (house.w > 2 && house.h > 1) roofs.push([x0 + 2.6, up + 1, z0 + 2.4, 2.4, 1.6, 2, roofColour, 1.15]);
+    if (house.w * house.h > 7) for (const d of [0, 1.6]) roofs.push([x1 - 2 - d, up + 0.7, z1 - 2.2, 1.1, 0.9, 1.6, roofColour, 0.95]);
   }
   const walls = new THREE.BufferGeometry();
   for (const [k, list, n] of [
@@ -230,38 +232,38 @@ function buildTown(city) {
   const glow = document.createElement('canvas');
   front.width = glow.width = 1024;
   front.height = glow.height = 128;
-  const f = front.getContext('2d');
-  const h_ = glow.getContext('2d');
-  h_.fillStyle = '#000';
-  h_.fillRect(0, 0, 1024, 128);
+  const frontInk = front.getContext('2d');
+  const glowInk = glow.getContext('2d');
+  glowInk.fillStyle = '#000';
+  glowInk.fillRect(0, 0, 1024, 128);
   ['red', 'green', 'blue', 'yellow', 'magenta', 'cyan', 'orange', 'red'].forEach((k, n) => {
     const x = n * 128;
     const hue = mix(PALETTE[k], BG, DARK ? 0.25 : 0.05);
-    f.fillStyle = css(mix(BG, FG, DARK ? 0.22 : 0.5));
-    f.fillRect(x, 0, 128, 128);
-    f.fillStyle = css(mix(BG, PALETTE.blue, 0.3));
-    f.fillRect(x + 8, 46, 74, 58);
-    f.fillRect(x + 92, 46, 28, 80);
+    frontInk.fillStyle = css(mix(BG, FG, DARK ? 0.22 : 0.5));
+    frontInk.fillRect(x, 0, 128, 128);
+    frontInk.fillStyle = css(mix(BG, PALETTE.blue, 0.3));
+    frontInk.fillRect(x + 8, 46, 74, 58);
+    frontInk.fillRect(x + 92, 46, 28, 80);
     if (n % 3) {
-      h_.fillStyle = n % 2 ? '#e8b864' : '#9fc4d8';
-      h_.fillRect(x + 8, 46, 74, 58);
-      h_.fillRect(x + 95, 50, 22, 40);
+      glowInk.fillStyle = n % 2 ? '#e8b864' : '#9fc4d8';
+      glowInk.fillRect(x + 8, 46, 74, 58);
+      glowInk.fillRect(x + 95, 50, 22, 40);
     }
     for (let s = 0; s < 8; s++) {
-      f.fillStyle = s % 2 ? '#f6efe2' : css(hue);
-      f.fillRect(x + s * 16, 26, 16, 18);
+      frontInk.fillStyle = s % 2 ? '#f6efe2' : css(hue);
+      frontInk.fillRect(x + s * 16, 26, 16, 18);
     }
-    f.fillStyle = css(hue);
-    f.fillRect(x, 6, 128, 20);
-    f.fillStyle = '#f6efe2';
-    for (let s = 0, w_ = 14 + ((n * 5) % 11); s < 5; s++) f.fillRect(x + 16 + s * (w_ + 5), 11, w_ - (s % 2) * 5, 9);
+    frontInk.fillStyle = css(hue);
+    frontInk.fillRect(x, 6, 128, 20);
+    frontInk.fillStyle = '#f6efe2';
+    for (let s = 0, w_ = 14 + ((n * 5) % 11); s < 5; s++) frontInk.fillRect(x + 16 + s * (w_ + 5), 11, w_ - (s % 2) * 5, 9);
   });
-  const sp = [];
-  const sn = [];
-  const su = [];
-  for (const h of city.buildings)
-    for (const [ax, az, bx, bz, nx, nz] of sidesOf(h)) {
-      const from = (h.x * 3 + h.y * 5 + nx * 2) & 7;
+  const shopPos = [];
+  const shopNormals = [];
+  const shopUvs = [];
+  for (const house of city.buildings)
+    for (const [ax, az, bx, bz, nx, nz] of sidesOf(house)) {
+      const from = (house.x * 3 + house.y * 5 + nx * 2) & 7;
       const k = Math.round(Math.hypot(bx - ax, bz - az) / 4) / 8;
       const u = from / 8;
       for (const [x, y, z, a_, b_] of [
@@ -272,16 +274,16 @@ function buildTown(city) {
         [bx, 3.9, bz, u + k, 1],
         [ax, 3.9, az, u, 1],
       ]) {
-        sp.push(x + nx * 0.06, y, z + nz * 0.06);
-        sn.push(nx, 0, nz);
-        su.push(a_, b_);
+        shopPos.push(x + nx * 0.06, y, z + nz * 0.06);
+        shopNormals.push(nx, 0, nz);
+        shopUvs.push(a_, b_);
       }
     }
   const shops = new THREE.BufferGeometry();
   for (const [k, list, n] of [
-    ['position', sp, 3],
-    ['normal', sn, 3],
-    ['uv', su, 2],
+    ['position', shopPos, 3],
+    ['normal', shopNormals, 3],
+    ['uv', shopUvs, 2],
   ])
     shops.setAttribute(k, new THREE.Float32BufferAttribute(list, n));
   const shopMesh = new THREE.Mesh(
@@ -299,7 +301,7 @@ function buildTown(city) {
   const wallsMesh = new THREE.Mesh(
     walls,
     new THREE.MeshStandardMaterial({
-      map: wrap(cv),
+      map: wrap(facade),
       emissiveMap: wrap(lit),
       emissive: '#ffffff',
       emissiveIntensity: DARK ? 0.7 : 0,

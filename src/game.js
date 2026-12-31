@@ -126,30 +126,30 @@ function build() {
   scene.add(gateView);
 
   // The sky: a dome that fades into the haze, with stars at night and clouds by day.
-  const cv = document.createElement('canvas');
-  cv.width = 1024;
-  cv.height = 256;
-  const c = cv.getContext('2d');
-  const g = c.createLinearGradient(0, 0, 0, 256);
-  g.addColorStop(0, css(DARK ? mix(BG, '#000000', 0.35) : mix(PALETTE.blue, '#ffffff', 0.35)));
-  g.addColorStop(0.45, css(mix(AIR, DARK ? PALETTE.magenta : '#ffffff', DARK ? 0.14 : 0.3)));
-  g.addColorStop(0.5, css(AIR));
-  c.fillStyle = g;
-  c.fillRect(0, 0, 1024, 256);
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 256;
+  const ink = canvas.getContext('2d');
+  const fade = ink.createLinearGradient(0, 0, 0, 256);
+  fade.addColorStop(0, css(DARK ? mix(BG, '#000000', 0.35) : mix(PALETTE.blue, '#ffffff', 0.35)));
+  fade.addColorStop(0.45, css(mix(AIR, DARK ? PALETTE.magenta : '#ffffff', DARK ? 0.14 : 0.3)));
+  fade.addColorStop(0.5, css(AIR));
+  ink.fillStyle = fade;
+  ink.fillRect(0, 0, 1024, 256);
   const luck = dice(8);
-  c.fillStyle = '#ffffff';
+  ink.fillStyle = '#ffffff';
   for (let k = 0; k < (DARK ? 260 : 60); k++) {
     const x = luck(1024);
     const y = luck(DARK ? 118 : 90);
-    c.globalAlpha = DARK ? 0.2 + luck(60) / 100 : 0.12;
-    if (DARK) c.fillRect(x, y, 2, 1);
+    ink.globalAlpha = DARK ? 0.2 + luck(60) / 100 : 0.12;
+    if (DARK) ink.fillRect(x, y, 2, 1);
     else {
-      c.beginPath();
-      c.ellipse(x, y + 20, 30 + luck(50), 4 + luck(7), 0, 0, 7);
-      c.fill();
+      ink.beginPath();
+      ink.ellipse(x, y + 20, 30 + luck(50), 4 + luck(7), 0, 0, 7);
+      ink.fill();
     }
   }
-  const map = new THREE.CanvasTexture(cv);
+  const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   sky = new THREE.Mesh(
     new THREE.SphereGeometry(400, 32, 16),
@@ -265,12 +265,12 @@ const spray = (x, y, z, n, color, speed, life, size, drift = [0, 0]) => {
   }
 };
 
-const C1 = new THREE.Color('#ffd98a');
-const C2 = new THREE.Color('#ff9a3c');
-const C3 = new THREE.Color('#4a4038');
-const C4 = new THREE.Color('#bfe9ff');
-function pop(e, text, big) {
-  const p = V3.set(e.x, 2.2, e.z).project(camera);
+const SPARK_TINT = new THREE.Color('#ffd98a');
+const FIRE_TINT = new THREE.Color('#ff9a3c');
+const SMOKE_TINT = new THREE.Color('#4a4038');
+const ZAP_TINT = new THREE.Color('#bfe9ff');
+function pop(event, text, big) {
+  const p = V3.set(event.x, 2.2, event.z).project(camera);
   if (p.z > 1) p.set(0, 0.1, 0);
   const d = document.createElement('div');
   d.className = calm() ? 'pay still' : 'pay';
@@ -282,113 +282,114 @@ function pop(e, text, big) {
   setTimeout(() => d.remove(), 900);
 }
 
-function show_(e) {
-  const v = e.x === undefined ? 1 : loud(e);
-  const mine = e.mine && !calm();
-  if (e.what === 'count') {
-    put_('count', e.n || '');
-    if (e.n === 2) {
+function show_(event) {
+  const volume = event.x === undefined ? 1 : loud(event);
+  const mine = event.mine && !calm();
+  if (event.what === 'count') {
+    put_('count', event.n || '');
+    if (event.n === 2) {
       const name = say(`v_${EVENTS[own.at].id}`);
       herald(name, 2);
       tell(name);
     }
-    if (!e.n) {
+    if (!event.n) {
       herald(say('go'));
       urge(say('go'));
     }
-    sound(e.n ? 330 : 660, e.n ? 0.12 : 0.4, 'square', e.n ? 330 : 660, 0.14);
+    sound(event.n ? 330 : 660, event.n ? 0.12 : 0.4, 'square', event.n ? 330 : 660, 0.14);
   }
-  if (e.what === 'fell') {
-    fling(e, own.blood);
-    if (own.blood < 2) spray(e.x, 1, e.z, 16, GORE[own.blood], 5, 0.6, 0.14, [e.vx * 0.5, e.vz * 0.5]);
-    noise(0.12, 0.5 * v, 380);
-    if (v > 0.2 && race.time - cries > 0.12) {
+  if (event.what === 'fell') {
+    fling(event, own.blood);
+    if (own.blood < 2) spray(event.x, 1, event.z, 16, GORE[own.blood], 5, 0.6, 0.14, [event.vx * 0.5, event.vz * 0.5]);
+    noise(0.12, 0.5 * volume, 380);
+    if (volume > 0.2 && race.time - cries > 0.12) {
       cries = race.time;
-      const f = (e.look === 3 ? 420 : 520) + Math.random() * 380;
-      sound(f, 0.32, 'sawtooth', f * 0.45, 0.07 * v);
+      const f = (event.look === 3 ? 420 : 520) + Math.random() * 380;
+      sound(f, 0.32, 'sawtooth', f * 0.45, 0.07 * volume);
     }
     if (mine) shake = Math.max(shake, 0.12);
   }
-  if (e.what === 'pay' && e.pay) {
+  if (event.what === 'pay' && event.pay) {
     score = race.credits;
-    const chained = e.chain > 1;
-    const ways = e.ways?.length ? e.ways.map(w => say(`w_${w}`)).join(' + ') : '';
-    pop(e, `+${e.pay}`, chained);
-    if (e.chain) {
-      sound(440 * 2 ** (Math.min(e.chain, 10) / 12), 0.09, 'square', 880, 0.06);
-      if (ways || chained || e.old)
-        herald([chained ? say('chain', { n: e.chain }) : '', ways, e.old ? say('old') : ''].filter(Boolean).join(' · '));
+    const chained = event.chain > 1;
+    const ways = event.ways?.length ? event.ways.map(w => say(`w_${w}`)).join(' + ') : '';
+    pop(event, `+${event.pay}`, chained);
+    if (event.chain) {
+      sound(440 * 2 ** (Math.min(event.chain, 10) / 12), 0.09, 'square', 880, 0.06);
+      if (ways || chained || event.old)
+        herald([chained ? say('chain', { n: event.chain }) : '', ways, event.old ? say('old') : ''].filter(Boolean).join(' · '));
     }
   }
-  if (e.what === 'crash' && e.hard > 4) {
-    spray(e.x, 0.7, e.z, Math.min(18, e.hard), C1, 6, 0.35, 0.08);
-    noise(0.12 + e.hard * 0.012, Math.min(0.6, e.hard / 26) * v, 600);
-    sound(130, 0.12, 'square', 60, 0.12 * v);
-    if (mine) shake = Math.min(0.5, e.hard / 40);
+  if (event.what === 'crash' && event.hard > 4) {
+    spray(event.x, 0.7, event.z, Math.min(18, event.hard), SPARK_TINT, 6, 0.35, 0.08);
+    noise(0.12 + event.hard * 0.012, Math.min(0.6, event.hard / 26) * volume, 600);
+    sound(130, 0.12, 'square', 60, 0.12 * volume);
+    if (mine) shake = Math.min(0.5, event.hard / 40);
   }
-  if (e.what === 'broke') {
-    const t = race.things.find(q => q.x === e.x && q.z === e.z);
-    if (t) litter.push({ t, vx: e.vx, vz: e.vz, vy: 3 + Math.random() * 3, y: 0, x: 0, z: 0, a: 0, spin: 3 + Math.random() * 6 });
-    noise(0.1, 0.3 * v, 1500);
-    sound(300, 0.08, 'square', 120, 0.07 * v);
+  if (event.what === 'broke') {
+    const thing = race.things.find(q => q.x === event.x && q.z === event.z);
+    if (thing)
+      litter.push({ t: thing, vx: event.vx, vz: event.vz, vy: 3 + Math.random() * 3, y: 0, x: 0, z: 0, a: 0, spin: 3 + Math.random() * 6 });
+    noise(0.1, 0.3 * volume, 1500);
+    sound(300, 0.08, 'square', 120, 0.07 * volume);
   }
-  if (e.what === 'blast' || e.what === 'wreck') {
-    rings.push({ x: e.x, z: e.z, t: 0 });
-    spray(e.x, 1, e.z, 50, C2, 14, 0.7, 0.6);
-    spray(e.x, 1.5, e.z, 30, C3, 6, 1.7, 1);
-    noise(1, 0.9 * v, 220);
-    if (!calm()) shake = Math.max(shake, 0.8 * v);
+  if (event.what === 'blast' || event.what === 'wreck') {
+    rings.push({ x: event.x, z: event.z, t: 0 });
+    spray(event.x, 1, event.z, 50, FIRE_TINT, 14, 0.7, 0.6);
+    spray(event.x, 1.5, event.z, 30, SMOKE_TINT, 6, 1.7, 1);
+    noise(1, 0.9 * volume, 220);
+    if (!calm()) shake = Math.max(shake, 0.8 * volume);
   }
-  if (e.what === 'wreck') {
-    const text = say(e.mine ? 'wrecked' : 'outNow', { who: e.name });
+  if (event.what === 'wreck') {
+    const text = say(event.mine ? 'wrecked' : 'outNow', { who: event.name });
     herald(text, 3);
     urge(text);
   }
-  if (e.what === 'zap') {
-    spray(e.x, 1.2, e.z, 10, C4, 7, 0.3, 0.12);
+  if (event.what === 'zap') {
+    spray(event.x, 1.2, event.z, 10, ZAP_TINT, 7, 0.3, 0.12);
     sound(1800, 0.1, 'sawtooth', 200, 0.08);
   }
-  if (e.what === 'perk') {
-    herald(say(`p_${e.perk}`), 2);
-    tell(say(`p_${e.perk}`));
+  if (event.what === 'perk') {
+    herald(say(`p_${event.perk}`), 2);
+    tell(say(`p_${event.perk}`));
     sound(520, 0.1, 'triangle', 1040, 0.18);
     setTimeout(() => sound(780, 0.12, 'triangle', 1560, 0.16), 90);
   }
-  if (e.what === 'lap' && e.n < race.laps) {
-    const text = say('lapNow', { n: e.n + 1, of: race.laps });
+  if (event.what === 'lap' && event.n < race.laps) {
+    const text = say('lapNow', { n: event.n + 1, of: race.laps });
     herald(text, 2.4);
     urge(text);
     sound(660, 0.2, 'square', 990, 0.12);
   }
-  if (e.what === 'gate') sound(880, 0.07, 'triangle', 1180, 0.1);
-  if (e.what === 'jump' && e.mine) sound(200, 0.4, 'triangle', 500, 0.1);
-  if (e.what === 'land' && e.mine) {
+  if (event.what === 'gate') sound(880, 0.07, 'triangle', 1180, 0.1);
+  if (event.what === 'jump' && event.mine) sound(200, 0.4, 'triangle', 500, 0.1);
+  if (event.what === 'land' && event.mine) {
     noise(0.15, 0.35, 300);
     if (!calm()) shake = 0.2;
   }
-  if (e.what === 'rebuilt' && e.paid) {
+  if (event.what === 'rebuilt' && event.paid) {
     herald(say('rebuilt', { n: REBUILD }), 3);
     urge(say('rebuilt', { n: REBUILD }));
     score = race.credits;
   }
-  if (e.what === 'splash') {
-    spray(e.x, 0.2, e.z, 26, C4, 6, 0.9, 0.5);
-    const k = loud(e);
+  if (event.what === 'splash') {
+    spray(event.x, 0.2, event.z, 26, ZAP_TINT, 6, 0.9, 0.5);
+    const k = loud(event);
     if (k > 0) {
       noise(0.5, 0.5 * k, 700);
       sound(180, 0.4, 'sine', 60, 0.2 * k);
     }
   }
-  if (e.what === 'overboard' && e.mine) {
-    herald(say('overboard', { n: e.seconds }), Math.min(e.seconds, 3));
-    urge(say('overboard', { n: e.seconds }));
+  if (event.what === 'overboard' && event.mine) {
+    herald(say('overboard', { n: event.seconds }), Math.min(event.seconds, 3));
+    urge(say('overboard', { n: event.seconds }));
   }
-  if (e.what === 'ashore' && e.mine) sound(420, 0.2, 'triangle', 640, 0.12);
-  if (e.what === 'tow') {
+  if (event.what === 'ashore' && event.mine) sound(420, 0.2, 'triangle', 640, 0.12);
+  if (event.what === 'tow') {
     herald(say('towed', { n: TOW }));
     score = race.credits;
   }
-  if (e.what === 'over') finish();
+  if (event.what === 'over') finish();
 }
 
 function finish() {
@@ -465,7 +466,7 @@ function update(dt) {
         skids.instanceMatrix.needsUpdate = skids.instanceColor.needsUpdate = true;
       }
     if (c.hp < spec(c).hp * 0.35 && Math.random() < (c.wreck ? 0.25 : 0.12))
-      spray(c.x + Math.cos(c.angle) * 1.5, 1.2 + c.y, c.z + Math.sin(c.angle) * 1.5, 1, c.wreck ? C2 : C3, 1.6, 1, 0.42);
+      spray(c.x + Math.cos(c.angle) * 1.5, 1.2 + c.y, c.z + Math.sin(c.angle) * 1.5, 1, c.wreck ? FIRE_TINT : SMOKE_TINT, 1.6, 1, 0.42);
   }
   if (me.hp < spec(me).hp * 0.35 && race.time % 4 < TICK) tell(say('failing'));
 }
@@ -474,7 +475,7 @@ function update(dt) {
 function purr() {
   if (!_audio || _audio.state !== 'running') return;
   const on = state === 'playing' && !_muted;
-  const v = Math.abs(ahead(race.me));
+  const speed = Math.abs(ahead(race.me));
   if (!engine_) {
     const gain = _audio.createGain();
     const low = _audio.createBiquadFilter();
@@ -495,8 +496,8 @@ function purr() {
       }),
     };
   }
-  const gear = v < 1 ? 0 : (v % 9) / 9;
-  const f = 42 + Math.min(4, Math.floor(v / 9)) * 9 + gear * 46;
+  const gear = speed < 1 ? 0 : (speed % 9) / 9;
+  const f = 42 + Math.min(4, Math.floor(speed / 9)) * 9 + gear * 46;
   for (const [o, k] of engine_.tones) o.frequency.setTargetAtTime(f * k * (race.perks.turbo ? 1.25 : 1), _audio.currentTime, 0.05);
   engine_.low.frequency.setTargetAtTime(isHeld('up') ? 760 : 380, _audio.currentTime, 0.08);
   engine_.gain.gain.setTargetAtTime(on ? 0.075 : 0, _audio.currentTime, 0.06);
@@ -509,13 +510,13 @@ function quiet() {
 // A bass line and a kick that hurry when the clock runs low.
 const strum = (t, freq, length, volume, type) => {
   const o = _audio.createOscillator();
-  const v = _audio.createGain();
+  const gain = _audio.createGain();
   o.type = type;
   o.frequency.value = freq;
-  v.gain.setValueAtTime(volume, t);
-  v.gain.exponentialRampToValueAtTime(0.001, t + length);
-  o.connect(v);
-  v.connect(speakers());
+  gain.gain.setValueAtTime(volume, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + length);
+  o.connect(gain);
+  gain.connect(speakers());
   o.start(t);
   o.stop(t + length);
 };
@@ -531,28 +532,28 @@ function drums() {
   if (beat_.next < now) beat_.next = now + 0.03;
   while (beat_.next < now + 0.12) {
     const t = beat_.next;
-    const b = beat_.n++;
-    const root = 55 * 2 ** ([0, 0, 3, 5, 0, 0, 7, 6][(b >> 4) % 8] / 12);
-    if ([0, 3, 6, 8, 11, 14].includes(b % 16)) strum(t, root * (b % 16 === 6 ? 2 : 1), 0.16, 0.11, 'sawtooth');
-    if (b % 4 === 0) {
+    const beat = beat_.n++;
+    const root = 55 * 2 ** ([0, 0, 3, 5, 0, 0, 7, 6][(beat >> 4) % 8] / 12);
+    if ([0, 3, 6, 8, 11, 14].includes(beat % 16)) strum(t, root * (beat % 16 === 6 ? 2 : 1), 0.16, 0.11, 'sawtooth');
+    if (beat % 4 === 0) {
       const o = _audio.createOscillator();
-      const g = _audio.createGain();
+      const gain = _audio.createGain();
       o.frequency.setValueAtTime(140, t);
       o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
-      g.gain.setValueAtTime(0.2, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
-      o.connect(g);
-      g.connect(speakers());
+      gain.gain.setValueAtTime(0.2, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+      o.connect(gain);
+      gain.connect(speakers());
       o.start(t);
       o.stop(t + 0.15);
     }
-    if (b % 16 === 12 || b % 16 === 4) strum(t, 190, 0.05, 0.06, 'square');
+    if (beat % 16 === 12 || beat % 16 === 4) strum(t, 190, 0.05, 0.06, 'square');
     beat_.next += step;
   }
 }
 
-const _T = new THREE.Matrix4();
-const _P = new THREE.Vector3();
+const _flying = new THREE.Matrix4();
+const _flyingAt = new THREE.Vector3();
 function draw(dt) {
   formPad();
   const { me } = race;
@@ -562,20 +563,20 @@ function draw(dt) {
   document.body.classList.toggle('playing', going);
   document.body.classList.toggle('hurt', me.hp < me.tune.hp * 0.35);
   // Cars, a little ahead of the rules' last step so that they move evenly on any screen.
-  for (const [c, v] of views) {
-    v.position.set(c.x + c.vx * ahead_, c.y, c.z + c.vz * ahead_);
-    const slide = c.vz * Math.cos(c.angle) - c.vx * Math.sin(c.angle);
-    const pull = going ? ahead(c) - (v.was ?? 0) : 0;
-    v.was = ahead(c);
-    v.lean = ease(v.lean, clamp(slide * 0.02, -0.14, 0.14), 8);
-    v.dip = ease(v.dip, c.y > 0 ? clamp(c.vy * 0.04, -0.3, 0.3) : clamp(pull * 0.12, -0.05, 0.05), 6);
-    v.rotation.set(v.lean, -c.angle, v.dip, 'YXZ');
-    if (going) for (const w_ of v.wheels) w_.rotation.z -= (ahead(c) * dt) / 0.36;
-    dent(v, c.dents);
-    if (v.spikes) v.spikes.visible = !!race.perks.spikes;
-    if (c.wreck && !v.burnt) {
-      v.burnt = true;
-      v.traverse(o => {
+  for (const [car, model] of views) {
+    model.position.set(car.x + car.vx * ahead_, car.y, car.z + car.vz * ahead_);
+    const slide = car.vz * Math.cos(car.angle) - car.vx * Math.sin(car.angle);
+    const pull = going ? ahead(car) - (model.was ?? 0) : 0;
+    model.was = ahead(car);
+    model.lean = ease(model.lean, clamp(slide * 0.02, -0.14, 0.14), 8);
+    model.dip = ease(model.dip, car.y > 0 ? clamp(car.vy * 0.04, -0.3, 0.3) : clamp(pull * 0.12, -0.05, 0.05), 6);
+    model.rotation.set(model.lean, -car.angle, model.dip, 'YXZ');
+    if (going) for (const w_ of model.wheels) w_.rotation.z -= (ahead(car) * dt) / 0.36;
+    dent(model, car.dents);
+    if (model.spikes) model.spikes.visible = !!race.perks.spikes;
+    if (car.wreck && !model.burnt) {
+      model.burnt = true;
+      model.traverse(o => {
         if (o.isMesh) o.material = scorched;
       });
     }
@@ -618,67 +619,71 @@ function draw(dt) {
   sky.position.copy(camera.position);
   drawPeople(dt, race, camera.position, going);
   // Broken things fly off as one, turning as they go, and stay where they come to rest.
-  for (const l of litter)
-    if (going && !l.still) {
-      l.vy -= 14 * dt;
-      l.y += l.vy * dt;
-      l.x += l.vx * dt;
-      l.z += l.vz * dt;
-      l.a += l.spin * dt;
-      if (l.y < 0.15 && l.vy < 0) {
-        l.y = 0.15;
-        l.vy *= -0.3;
-        l.vx *= 0.6;
-        l.vz *= 0.6;
-        l.spin *= 0.5;
-        if (Math.hypot(l.vx, l.vz) < 0.5) {
-          l.still = true;
-          l.a = Math.PI / 2;
+  for (const flung of litter)
+    if (going && !flung.still) {
+      flung.vy -= 14 * dt;
+      flung.y += flung.vy * dt;
+      flung.x += flung.vx * dt;
+      flung.z += flung.vz * dt;
+      flung.a += flung.spin * dt;
+      if (flung.y < 0.15 && flung.vy < 0) {
+        flung.y = 0.15;
+        flung.vy *= -0.3;
+        flung.vx *= 0.6;
+        flung.vz *= 0.6;
+        flung.spin *= 0.5;
+        if (Math.hypot(flung.vx, flung.vz) < 0.5) {
+          flung.still = true;
+          flung.a = Math.PI / 2;
         }
       }
-      const wild = Math.atan2(l.vz, l.vx);
-      _T.compose(_P.set(l.t.x + l.x, l.y, l.t.z + l.z), _Q.setFromEuler(_E.set(0, -wild, -l.a, 'YZX')), S3.set(1, 1, 1));
+      const wild = Math.atan2(flung.vz, flung.vx);
+      _flying.compose(
+        _flyingAt.set(flung.t.x + flung.x, flung.y, flung.t.z + flung.z),
+        _Q.setFromEuler(_E.set(0, -wild, -flung.a, 'YZX')),
+        S3.set(1, 1, 1),
+      );
       _E.order = 'XYZ';
-      for (const [k, n, f, y, s, sx, sy, sz] of l.t.parts) {
-        props[k].setMatrixAt(n, _A.multiplyMatrices(_T, _B.compose(V3.set(f, y, s), _Q.identity(), S3.set(sx, sy, sz))));
+      for (const [k, n, f, y, s, sx, sy, sz] of flung.t.parts) {
+        props[k].setMatrixAt(n, _part.multiplyMatrices(_flying, _step.compose(V3.set(f, y, s), _Q.identity(), S3.set(sx, sy, sz))));
         props[k].instanceMatrix.needsUpdate = true;
       }
     }
   let n = 0;
-  for (const b of race.blood)
+  for (const stain of race.blood)
     for (let k = 0; k < 6 && own.blood < 2; k++) {
-      const r = Math.min(1, (race.time - b.at) * 2 + 0.2);
-      const a = b.x * 9 + k * 2.2;
+      const r = Math.min(1, (race.time - stain.at) * 2 + 0.2);
+      const a = stain.x * 9 + k * 2.2;
       const d = k ? 0.6 + k * 0.24 : 0;
       blots.setMatrixAt(
         n,
-        place(b.x + Math.cos(a) * d * r, 0.03 + n * 0.00005, b.z + Math.sin(a) * d * r, 0, (k ? 0.5 - k * 0.05 : 1) * r),
+        place(stain.x + Math.cos(a) * d * r, 0.03 + n * 0.00005, stain.z + Math.sin(a) * d * r, 0, (k ? 0.5 - k * 0.05 : 1) * r),
       );
       blots.setColorAt(n++, GORE[own.blood]);
     }
   blots.count = n;
   blots.instanceMatrix.needsUpdate = blots.instanceColor.needsUpdate = true;
   n = 0;
-  for (const b of race.barrels) {
-    const y = b.back ? -5 : 1 + (calm() ? 0 : Math.sin(race.time * 3 + b.x) * 0.12);
+  for (const barrel of race.barrels) {
+    const y = barrel.back ? -5 : 1 + (calm() ? 0 : Math.sin(race.time * 3 + barrel.x) * 0.12);
     for (const [dy, h, r, color] of [
       [0, 1.3, 1, PALETTE.magenta],
       [0.35, 0.16, 1.06, '#ffffff'],
       [-0.35, 0.16, 1.06, '#ffffff'],
     ]) {
-      barrelViews.setMatrixAt(n, place(b.x, y + dy, b.z, 0, r, h, r));
+      barrelViews.setMatrixAt(n, place(barrel.x, y + dy, barrel.z, 0, r, h, r));
       barrelViews.setColorAt(n++, TINT.set(color));
     }
   }
   barrelViews.count = n;
   barrelViews.instanceMatrix.needsUpdate = barrelViews.instanceColor.needsUpdate = true;
   if (going)
-    for (const s of sparks) {
-      s.t += dt;
-      s.x += s.vx * dt;
-      s.y = Math.max(0.05, s.y + s.vy * dt);
-      s.z += s.vz * dt;
-      s.vy -= (s.color === C3 ? -1 : 11) * dt;
+    for (const spark of sparks) {
+      spark.t += dt;
+      spark.x += spark.vx * dt;
+      spark.y = Math.max(0.05, spark.y + spark.vy * dt);
+      spark.z += spark.vz * dt;
+      spark.vy -= (spark.color === SMOKE_TINT ? -1 : 11) * dt;
     }
   sparks = sparks.filter(s => s.t < s.life);
   sparks.forEach((s, k) => {
@@ -752,54 +757,55 @@ function dials(going) {
     bar.style.width = `${(race.perks[k] / PERKS[k]) * 100}%`;
   });
   // The map: streets, the track, people, rivals and the next gate, turned with the car.
-  const c = $('map').getContext('2d');
+  const ink = $('map').getContext('2d');
   const k = 36 / TILE;
-  const z_ = 0.105;
-  c.save();
-  c.clearRect(0, 0, 180, 180);
-  c.translate(90, 112);
-  c.rotate(-Math.PI / 2 - eye.turn);
-  c.scale(z_, z_);
-  c.drawImage(mapBase, -me.x * k, -me.z * k);
-  c.fillStyle = css(mix(C_.slab, BG, 0.45));
-  for (const h of race.city.buildings) c.fillRect((h.x * TILE - me.x) * k, (h.y * TILE - me.z) * k, h.w * 36, h.h * 36);
-  c.strokeStyle = PALETTE.yellow;
-  c.globalAlpha = 0.6;
-  c.lineWidth = 16;
-  c.beginPath();
+  const zoom = 0.105;
+  ink.save();
+  ink.clearRect(0, 0, 180, 180);
+  ink.translate(90, 112);
+  ink.rotate(-Math.PI / 2 - eye.turn);
+  ink.scale(zoom, zoom);
+  ink.drawImage(mapBase, -me.x * k, -me.z * k);
+  ink.fillStyle = css(mix(GROUND.slab, BG, 0.45));
+  for (const house of race.city.buildings)
+    ink.fillRect((house.x * TILE - me.x) * k, (house.y * TILE - me.z) * k, house.w * 36, house.h * 36);
+  ink.strokeStyle = PALETTE.yellow;
+  ink.globalAlpha = 0.6;
+  ink.lineWidth = 16;
+  ink.beginPath();
   race.path.forEach((n, i) => {
     const p = crossing(race.city, n);
-    c[i ? 'lineTo' : 'moveTo']((p.x - me.x) * k, (p.z - me.z) * k);
+    ink[i ? 'lineTo' : 'moveTo']((p.x - me.x) * k, (p.z - me.z) * k);
   });
-  c.closePath();
-  c.stroke();
-  c.globalAlpha = 1;
+  ink.closePath();
+  ink.stroke();
+  ink.globalAlpha = 1;
   const dot = (o, color, r) => {
-    c.fillStyle = color;
-    c.beginPath();
-    c.arc((o.x - me.x) * k, (o.z - me.z) * k, r / z_, 0, 7);
-    c.fill();
+    ink.fillStyle = color;
+    ink.beginPath();
+    ink.arc((o.x - me.x) * k, (o.z - me.z) * k, r / zoom, 0, 7);
+    ink.fill();
   };
   for (const p of race.people) dot(p, FG, 1.4);
   for (const b of race.barrels) if (!b.back) dot(b, PALETTE.magenta, 2);
   dot(crossing(race.city, race.path[me.next]), PALETTE.yellow, 5);
   for (const q of race.cars) if (q !== me && !q.wreck) dot(q, PALETTE.red, 4);
-  c.restore();
-  c.fillStyle = PALETTE.accent;
-  c.beginPath();
-  c.moveTo(90, 104);
-  c.lineTo(96, 119);
-  c.lineTo(84, 119);
-  c.fill();
+  ink.restore();
+  ink.fillStyle = PALETTE.accent;
+  ink.beginPath();
+  ink.moveTo(90, 104);
+  ink.lineTo(96, 119);
+  ink.lineTo(84, 119);
+  ink.fill();
 }
 
 // ---- The garage, on the title screen --------------------------------------------------------------
 function buildGarage() {
   const button = (box, act) => {
-    const b = document.createElement('button');
-    b.onclick = act;
-    $(box).append(b);
-    return b;
+    const button = document.createElement('button');
+    button.onclick = act;
+    $(box).append(button);
+    return button;
   };
   for (const n of [0, 1, 2])
     button('grades', () => {
