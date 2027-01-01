@@ -2772,6 +2772,35 @@ function _sharpen(dt) {
   log('info', 'sharpness', share);
   fitPixels();
 }
+// Draws things between the last two steps of the rules. The steps come at a pace of their own, whatever the screen does, so
+// without this a fast thing moves by two steps in one picture and by three in the next, and seems to shake.
+// Several games share this file, so it is the same in all of them. A game never changes it: it hands `smooth` what it wants
+// different. `jump`: how far something may go in one step. Beyond that it was put somewhere else, and is there at once.
+function smooth(own) {
+  const s = {
+    jump: 2,
+    was: new WeakMap(),
+    // Call it right before a step, with everything that moves.
+    keep(things) {
+      for (const o of things) s.was.set(o, { x: o.x, y: o.y ?? 0, z: o.z, angle: o.angle ?? 0 });
+    },
+    // Where to draw something: the share k of the way from the last step to this one.
+    at(o, k) {
+      const now = { x: o.x, y: o.y ?? 0, z: o.z, angle: o.angle ?? 0 };
+      const a = s.was.get(o);
+      if (!a || Math.hypot(now.x - a.x, now.z - a.z) > s.jump) return now;
+      const turned = Math.atan2(Math.sin(now.angle - a.angle), Math.cos(now.angle - a.angle));
+      return {
+        x: a.x + (now.x - a.x) * k,
+        y: a.y + (now.y - a.y) * k,
+        z: a.z + (now.z - a.z) * k,
+        angle: a.angle + turned * k,
+      };
+    },
+    ...own,
+  };
+  return s;
+}
 // How cars move, crash and come off walls. No drawing in here. Metres, seconds and radians; angle 0 looks east, and angles
 // grow clockwise as seen from above. A car is { kind, x, z, angle, vx, vz, spin, wreck, ... }.
 // Several games share this file, so it is the same in all of them. A game never changes it: it hands `motor` what it wants
@@ -2788,7 +2817,9 @@ function motor(own) {
     crawl: 6, // it turns fully from this pace on
     stiff: 0.45, // how much less it turns at its top speed
     answers: 10, // how fast it follows the wheel
-    hand: { grip: 0.22, turn: 1.35 }, // what the handbrake makes of its grip and its turning
+    thrown: 4, // the same while a crash spins it round
+    tyres: 45, // the most they take off a slide, in metres a second each second
+    hand: { grip: 0.22, tyres: 0.6, turn: 1.35 }, // what the handbrake makes of its grip, its tyres and its turning
     walls: 1.25, // 1 stops dead at a wall, 2 comes back as fast as it came
     cars: 1.3, // the same between two cars
 
@@ -2797,9 +2828,15 @@ function motor(own) {
     ahead: car => car.vx * Math.cos(car.angle) + car.vz * Math.sin(car.angle),
     slide: car => car.vz * Math.cos(car.angle) - car.vx * Math.sin(car.angle),
 
-    // What is left of a slide after dt, and of the turning.
-    slip: (car, side, hand, dt) => side * Math.exp(-(hand ? m.spec(car).grip * m.hand.grip : m.spec(car).grip) * dt),
-    turn: (car, want, dt) => car.spin + (want - car.spin) * (1 - Math.exp(-m.answers * dt)),
+    // What is left of a slide after dt. Tyres can only hold so much: a car that is hit from the side goes on sliding.
+    slip(car, side, hand, dt) {
+      const part = hand ? m.hand.grip : 1;
+      const lost = Math.min(Math.abs(side) * (1 - Math.exp(-m.spec(car).grip * part * dt)), m.tyres * (hand ? m.hand.tyres : 1) * dt);
+      return side - Math.sign(side) * lost;
+    },
+    // And of its turning, which goes to what the wheel asks for. One that was thrown round faster than it can steer takes longer.
+    turn: (car, want, dt) =>
+      car.spin + (want - car.spin) * (1 - Math.exp(-(Math.abs(car.spin) > m.spec(car).turn ? m.thrown : m.answers) * dt)),
 
     // One step. gas -1..1 (against the way it goes, it brakes), steer -1..1, hand: the handbrake.
     drive(car, { gas = 0, steer = 0, hand = false }, dt) {
@@ -5013,18 +5050,19 @@ function fling(event, gore) {
 }
 
 const HOLD = [0.86, 1.62, 1.1, 1.1, 0.45, 0.45, 0.6];
-function drawPeople(dt, race, eyeAt, moving) {
+function drawPeople(dt, race, eyeAt, moving, k) {
   drawn = [0, 0];
   const ice = !!race.perks.frozen;
   const big = race.perks.big ? 1.7 : 1;
   const near = race.people.filter(p => (p.x - eyeAt.x) ** 2 + (p.z - eyeAt.z) ** 2 < 130 ** 2);
   for (const person of near) {
     person.tone ??= Math.floor(Math.abs(person.x * 7 + person.z * 13)) % 16;
+    const at = moves.at(person, k);
     const run = person.state === 'flee';
     const t = race.time * (run ? 15 : 7) + person.tone;
     const swing = ice || (race.count > 0 && !run) ? 0 : Math.sin(t) * (run ? 0.95 : 0.5);
     _figure.compose(
-      V3.set(person.x, run && !ice ? Math.abs(Math.sin(t)) * 0.08 : 0, person.z),
+      V3.set(at.x, run && !ice ? Math.abs(Math.sin(t)) * 0.08 : 0, at.z),
       _Q.setFromAxisAngle(UP, -person.angle),
       S3.set(big, big, big),
     );
@@ -5075,6 +5113,7 @@ function drawPeople(dt, race, eyeAt, moving) {
 const _figure = new THREE.Matrix4();
 // ---- The race on screen: camera, streets, sound, dials and the garage ------------------------------
 const TICK = 1 / 60;
+const moves = smooth();
 let race;
 let own = career(FIXED_SEED ? null : saved.get('career', null));
 let views = new Map();
@@ -5511,6 +5550,7 @@ function update(dt) {
   left += dt;
   if (left < TICK) return;
   left -= TICK;
+  moves.keep([...race.cars, ...race.people]);
   tick(
     race,
     {
@@ -5630,15 +5670,16 @@ function drums() {
 const _flying = new THREE.Matrix4();
 const _flyingAt = new THREE.Vector3();
 // Cars, a little ahead of the rules' last step so that they move evenly on any screen.
-function drawCars(dt, ahead_, going, ease) {
+function drawCars(dt, k, going, ease) {
   for (const [car, model] of views) {
-    model.position.set(car.x + car.vx * ahead_, car.y, car.z + car.vz * ahead_);
+    const at = moves.at(car, k);
+    model.position.set(at.x, at.y, at.z);
     const slide = car.vz * Math.cos(car.angle) - car.vx * Math.sin(car.angle);
     const pull = going ? ahead(car) - (model.was ?? 0) : 0;
     model.was = ahead(car);
     model.lean = ease(model.lean, clamp(slide * 0.02, -0.14, 0.14), 8);
     model.dip = ease(model.dip, car.y > 0 ? clamp(car.vy * 0.04, -0.3, 0.3) : clamp(pull * 0.12, -0.05, 0.05), 6);
-    model.rotation.set(model.lean, -car.angle, model.dip, 'YXZ');
+    model.rotation.set(model.lean, -at.angle, model.dip, 'YXZ');
     if (going) for (const w_ of model.wheels) w_.rotation.z -= (ahead(car) * dt) / 0.36;
     dent(model, car.dents);
     if (model.spikes) model.spikes.visible = !!race.perks.spikes;
@@ -5652,7 +5693,7 @@ function drawCars(dt, ahead_, going, ease) {
 }
 
 // The camera: behind the car and a little late, further back when fast, never inside a house. On the title it circles.
-function followCar(dt, me, ease, ahead_) {
+function followCar(dt, me, ease, k) {
   const fast = speedOf(me);
   if (state === 'title' || (state === 'form' && race.count === 3)) {
     eye.turn += dt * (calm() ? 0 : 0.12);
@@ -5666,8 +5707,7 @@ function followCar(dt, me, ease, ahead_) {
     eye.y = ease(eye.y, [2.9, 7, 1.9][view] + Math.max(0, me.y) * 0.6 + fast * 0.012, 4);
   }
   let far = eye.far;
-  const cx = me.x + me.vx * ahead_;
-  const cz = me.z + me.vz * ahead_;
+  const { x: cx, z: cz } = moves.at(me, k);
   for (let d = 2; d < eye.far; d += 0.5) {
     const t = tileAt(race.city, cx - Math.cos(eye.turn) * (d + 0.7), cz - Math.sin(eye.turn) * (d + 0.7));
     if (t === BUILDING) {
@@ -5776,17 +5816,17 @@ function drawSparks(dt, going) {
   puffs.instanceMatrix.needsUpdate = puffs.instanceColor.needsUpdate = true;
 }
 
-function draw(dt) {
+function draw(dt, rest = 0) {
   formPad();
   const { me } = race;
   const going = state === 'playing';
-  const ahead_ = going && race.count <= 0 ? left : 0;
+  const k = going ? clamp((left + rest * STEP) / TICK, 0, 1) : 1;
   const ease = (a, b, k) => THREE.MathUtils.damp(a, b, k, dt);
   document.body.classList.toggle('playing', going);
   document.body.classList.toggle('hurt', me.hp < me.tune.hp * 0.35);
-  drawCars(dt, ahead_, going, ease);
-  followCar(dt, me, ease, ahead_);
-  drawPeople(dt, race, camera.position, going);
+  drawCars(dt, k, going, ease);
+  followCar(dt, me, ease, k);
+  drawPeople(dt, race, camera.position, going, k);
   flyLitter(dt, going);
   drawBlood();
   drawBarrels();

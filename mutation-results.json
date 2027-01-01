@@ -1,12 +1,22 @@
 {
+  "src/shared/smooth.js": {
+    "changes": 33,
+    "failed": 33,
+    "endless": 0,
+    "unnoticed": 0,
+    "limits": 0,
+    "ignored": 0,
+    "fingerprint": "7e576c601391",
+    "date": "2027-01-01"
+  },
   "src/shared/motor.js": {
-    "changes": 229,
-    "failed": 229,
+    "changes": 239,
+    "failed": 239,
     "endless": 0,
     "unnoticed": 0,
     "limits": 0,
     "ignored": 20,
-    "fingerprint": "7856bec5ea1c",
+    "fingerprint": "e2159b1c3f44",
     "date": "2027-01-01"
   },
   "src/motor.js": {

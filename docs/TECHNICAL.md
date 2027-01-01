@@ -8,6 +8,7 @@
 | --- | --- |
 | `src/shared/city.js` | A city made from a seed: streets, a river with bridges, blocks, parks. Routes between crossings. The seeded dice |
 | `src/shared/motor.js`, `src/shared/crowd.js` | How cars drive, slide and crash, and how people walk, flee and get hit. The same in every game that has cars. `motor({...})` and `crowd({...})` take whatever a game wants different, a number or a whole step: never change the files themselves for one game |
+| `src/shared/smooth.js` | Draws what moves between the last two steps of the rules, so that it goes evenly on every screen |
 | `src/motor.js`, `src/crowd.js` | The cars and people of this game, and what it hands to the two above |
 | `src/race.js` | A race: the grid, the rivals, money, damage, perks, the ways to win. `tick` leaves what happened in `events` |
 | `src/league.js` | The eight races, the drivers, the garage, what a result pays, the saved career |

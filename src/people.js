@@ -98,18 +98,19 @@ function fling(event, gore) {
 }
 
 const HOLD = [0.86, 1.62, 1.1, 1.1, 0.45, 0.45, 0.6];
-function drawPeople(dt, race, eyeAt, moving) {
+function drawPeople(dt, race, eyeAt, moving, k) {
   drawn = [0, 0];
   const ice = !!race.perks.frozen;
   const big = race.perks.big ? 1.7 : 1;
   const near = race.people.filter(p => (p.x - eyeAt.x) ** 2 + (p.z - eyeAt.z) ** 2 < 130 ** 2);
   for (const person of near) {
     person.tone ??= Math.floor(Math.abs(person.x * 7 + person.z * 13)) % 16;
+    const at = moves.at(person, k);
     const run = person.state === 'flee';
     const t = race.time * (run ? 15 : 7) + person.tone;
     const swing = ice || (race.count > 0 && !run) ? 0 : Math.sin(t) * (run ? 0.95 : 0.5);
     _figure.compose(
-      V3.set(person.x, run && !ice ? Math.abs(Math.sin(t)) * 0.08 : 0, person.z),
+      V3.set(at.x, run && !ice ? Math.abs(Math.sin(t)) * 0.08 : 0, at.z),
       _Q.setFromAxisAngle(UP, -person.angle),
       S3.set(big, big, big),
     );

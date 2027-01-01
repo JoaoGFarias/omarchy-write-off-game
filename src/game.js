@@ -1,5 +1,6 @@
 // ---- The race on screen: camera, streets, sound, dials and the garage ------------------------------
 const TICK = 1 / 60;
+const moves = smooth();
 let race;
 let own = career(FIXED_SEED ? null : saved.get('career', null));
 let views = new Map();
@@ -436,6 +437,7 @@ function update(dt) {
   left += dt;
   if (left < TICK) return;
   left -= TICK;
+  moves.keep([...race.cars, ...race.people]);
   tick(
     race,
     {
@@ -555,15 +557,16 @@ function drums() {
 const _flying = new THREE.Matrix4();
 const _flyingAt = new THREE.Vector3();
 // Cars, a little ahead of the rules' last step so that they move evenly on any screen.
-function drawCars(dt, ahead_, going, ease) {
+function drawCars(dt, k, going, ease) {
   for (const [car, model] of views) {
-    model.position.set(car.x + car.vx * ahead_, car.y, car.z + car.vz * ahead_);
+    const at = moves.at(car, k);
+    model.position.set(at.x, at.y, at.z);
     const slide = car.vz * Math.cos(car.angle) - car.vx * Math.sin(car.angle);
     const pull = going ? ahead(car) - (model.was ?? 0) : 0;
     model.was = ahead(car);
     model.lean = ease(model.lean, clamp(slide * 0.02, -0.14, 0.14), 8);
     model.dip = ease(model.dip, car.y > 0 ? clamp(car.vy * 0.04, -0.3, 0.3) : clamp(pull * 0.12, -0.05, 0.05), 6);
-    model.rotation.set(model.lean, -car.angle, model.dip, 'YXZ');
+    model.rotation.set(model.lean, -at.angle, model.dip, 'YXZ');
     if (going) for (const w_ of model.wheels) w_.rotation.z -= (ahead(car) * dt) / 0.36;
     dent(model, car.dents);
     if (model.spikes) model.spikes.visible = !!race.perks.spikes;
@@ -577,7 +580,7 @@ function drawCars(dt, ahead_, going, ease) {
 }
 
 // The camera: behind the car and a little late, further back when fast, never inside a house. On the title it circles.
-function followCar(dt, me, ease, ahead_) {
+function followCar(dt, me, ease, k) {
   const fast = speedOf(me);
   if (state === 'title' || (state === 'form' && race.count === 3)) {
     eye.turn += dt * (calm() ? 0 : 0.12);
@@ -591,8 +594,7 @@ function followCar(dt, me, ease, ahead_) {
     eye.y = ease(eye.y, [2.9, 7, 1.9][view] + Math.max(0, me.y) * 0.6 + fast * 0.012, 4);
   }
   let far = eye.far;
-  const cx = me.x + me.vx * ahead_;
-  const cz = me.z + me.vz * ahead_;
+  const { x: cx, z: cz } = moves.at(me, k);
   for (let d = 2; d < eye.far; d += 0.5) {
     const t = tileAt(race.city, cx - Math.cos(eye.turn) * (d + 0.7), cz - Math.sin(eye.turn) * (d + 0.7));
     if (t === BUILDING) {
@@ -701,17 +703,17 @@ function drawSparks(dt, going) {
   puffs.instanceMatrix.needsUpdate = puffs.instanceColor.needsUpdate = true;
 }
 
-function draw(dt) {
+function draw(dt, rest = 0) {
   formPad();
   const { me } = race;
   const going = state === 'playing';
-  const ahead_ = going && race.count <= 0 ? left : 0;
+  const k = going ? clamp((left + rest * STEP) / TICK, 0, 1) : 1;
   const ease = (a, b, k) => THREE.MathUtils.damp(a, b, k, dt);
   document.body.classList.toggle('playing', going);
   document.body.classList.toggle('hurt', me.hp < me.tune.hp * 0.35);
-  drawCars(dt, ahead_, going, ease);
-  followCar(dt, me, ease, ahead_);
-  drawPeople(dt, race, camera.position, going);
+  drawCars(dt, k, going, ease);
+  followCar(dt, me, ease, k);
+  drawPeople(dt, race, camera.position, going, k);
   flyLitter(dt, going);
   drawBlood();
   drawBarrels();

@@ -137,10 +137,10 @@ test('cars side by side: just touching is not a crash, and overlapping they meet
 // ---- To the last digit -----------------------------------------------------------------------------
 // Six cars drive about in a yard for 20 seconds, slide, hit its walls and each other. Any change in how they do shows here.
 const RECORDED = [
-  [14.6887, 125.1812, -2045033558],
-  [153.6201, 355.407, -1318122068],
-  [263.2902, 583.2193, -1900711820],
-  [489.0571, 859.0239, -1455444174],
+  [14.6887, 128.4979, -167586578],
+  [140.2195, 344.3022, -524243724],
+  [213.3704, 503.3081, -383919607],
+  [261.0599, 744.783, -1863152172],
 ];
 test('a yard full of cars goes exactly as it was recorded', () => {
   const yard = ({ x, z, r }) =>
@@ -203,8 +203,8 @@ test('every number can be the game’s own, and means what it says', () => {
   close(spin({ crawl: 40 }, { steer: 1 }, { vx: 3 }), (spin({}, { steer: 1 }, { vx: 3 }) * 6) / 40, 1e-6);
   assert.ok(spin({ stiff: 0 }) > spin({}) * 1.2);
   assert.ok(spin({ answers: 30 }) > spin({}) * 1.3);
-  close(spin({ hand: { grip: 1, turn: 3 } }, { steer: 1, hand: true }), (spin({}, { steer: 1, hand: true }) * 3) / 1.35);
-  const slid = after({ hand: { grip: 1, turn: 0 } }, { hand: true });
+  close(spin({ hand: { grip: 1, tyres: 1, turn: 3 } }, { steer: 1, hand: true }), (spin({}, { steer: 1, hand: true }) * 3) / 1.35);
+  const slid = after({ hand: { grip: 1, tyres: 1, turn: 0 } }, { hand: true });
   close(M.slide(slid), 4 * Math.exp(-0.6));
   const back = own => {
     const car = Object.assign(newCar('taxi', 0, 0, 0), { vx: 10 });
@@ -243,6 +243,27 @@ test('every step can be the game’s own, and the others use it', () => {
   assert.equal(mine.harm(1), 7);
   const a = Object.assign(newCar('taxi', 0, 0, 0), { vx: 9 });
   assert.equal(motor({ spec, apart: () => true }).collide(a, newCar('taxi', 2, 0, 0)), 0);
+});
+
+test('tyres hold a slide only so much, and less with the handbrake on', () => {
+  const left = (side, hand, own) => motor({ spec, ...own }).slip(newCar('taxi', 0, 0, 0), side, hand, 0.01);
+  close(left(2, false), 2 * Math.exp(-0.06));
+  close(left(-2, false), -2 * Math.exp(-0.06));
+  close(left(20, false), 20 - 0.45);
+  close(left(-20, false), -20 + 0.45);
+  close(left(20, false, { tyres: 10 }), 20 - 0.1);
+  close(left(2, true), 2 * Math.exp(-0.06 * 0.22));
+  close(left(40, true), 40 - 0.27);
+  close(left(40, true, { hand: { grip: 1, tyres: 0.1, turn: 1 } }), 40 - 0.045);
+  assert.equal(left(0, false), 0);
+});
+
+test('a car that was thrown round stops turning later than one that steers', () => {
+  const left = (spin, own) => motor({ spec, ...own }).turn({ ...newCar('taxi', 0, 0, 0), spin }, 0, 0.1);
+  close(left(2.5), 2.5 * Math.exp(-1));
+  close(left(2.6), 2.6 * Math.exp(-0.4));
+  close(left(-2.6), -2.6 * Math.exp(-0.4));
+  close(left(5, { thrown: 1 }), 5 * Math.exp(-0.1));
 });
 
 test('pace, and how much of it is sideways', () => {

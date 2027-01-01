@@ -14,7 +14,9 @@ export function motor(own) {
     crawl: 6, // it turns fully from this pace on
     stiff: 0.45, // how much less it turns at its top speed
     answers: 10, // how fast it follows the wheel
-    hand: { grip: 0.22, turn: 1.35 }, // what the handbrake makes of its grip and its turning
+    thrown: 4, // the same while a crash spins it round
+    tyres: 45, // the most they take off a slide, in metres a second each second
+    hand: { grip: 0.22, tyres: 0.6, turn: 1.35 }, // what the handbrake makes of its grip, its tyres and its turning
     walls: 1.25, // 1 stops dead at a wall, 2 comes back as fast as it came
     cars: 1.3, // the same between two cars
 
@@ -23,9 +25,15 @@ export function motor(own) {
     ahead: car => car.vx * Math.cos(car.angle) + car.vz * Math.sin(car.angle),
     slide: car => car.vz * Math.cos(car.angle) - car.vx * Math.sin(car.angle),
 
-    // What is left of a slide after dt, and of the turning.
-    slip: (car, side, hand, dt) => side * Math.exp(-(hand ? m.spec(car).grip * m.hand.grip : m.spec(car).grip) * dt),
-    turn: (car, want, dt) => car.spin + (want - car.spin) * (1 - Math.exp(-m.answers * dt)),
+    // What is left of a slide after dt. Tyres can only hold so much: a car that is hit from the side goes on sliding.
+    slip(car, side, hand, dt) {
+      const part = hand ? m.hand.grip : 1;
+      const lost = Math.min(Math.abs(side) * (1 - Math.exp(-m.spec(car).grip * part * dt)), m.tyres * (hand ? m.hand.tyres : 1) * dt);
+      return side - Math.sign(side) * lost;
+    },
+    // And of its turning, which goes to what the wheel asks for. One that was thrown round faster than it can steer takes longer.
+    turn: (car, want, dt) =>
+      car.spin + (want - car.spin) * (1 - Math.exp(-(Math.abs(car.spin) > m.spec(car).turn ? m.thrown : m.answers) * dt)),
 
     // One step. gas -1..1 (against the way it goes, it brakes), steer -1..1, hand: the handbrake.
     drive(car, { gas = 0, steer = 0, hand = false }, dt) {
