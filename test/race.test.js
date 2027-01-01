@@ -1,5 +1,4 @@
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, assert } from '../testlib/soft.js';
 import { BUILDING, PAVEMENT, ROAD, TILE, WATER, crossing, tileAt } from '../src/shared/city.js';
 import { newPerson } from '../src/crowd.js';
 import { CARS, speedOf } from '../src/motor.js';

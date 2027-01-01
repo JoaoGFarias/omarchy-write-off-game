@@ -1,6 +1,5 @@
 // The city, as every game has it that shares src/shared/city.js. This file is the same in all of them too.
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, assert } from '../testlib/soft.js';
 import { createHash } from 'node:crypto';
 import * as C from '../src/shared/city.js';
 

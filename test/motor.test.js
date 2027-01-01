@@ -1,6 +1,5 @@
 // The cars of this game. How cars move is tested in shared-motor.test.js.
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, assert } from '../testlib/soft.js';
 import * as M from '../src/motor.js';
 import { BUILDING, H, ROAD, W, WATER } from '../src/shared/city.js';
 

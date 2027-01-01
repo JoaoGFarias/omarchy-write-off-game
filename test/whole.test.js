@@ -1,7 +1,6 @@
 // Recorded: three whole races driven by the bot in testlib/bot.js, compared every five seconds, so that any change to
 // how the race runs is noticed at once. If a change is meant, `npm run record` writes them anew: first look at what it prints.
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, assert } from '../testlib/soft.js';
 import fs from 'node:fs';
 import { race } from '../testlib/bot.js';
 import { entry, newCareer } from '../src/league.js';

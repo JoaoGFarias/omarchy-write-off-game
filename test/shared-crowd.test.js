@@ -1,6 +1,5 @@
 // The people, as every game has them that shares src/shared/crowd.js. This file is the same in all of them too.
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, assert } from '../testlib/soft.js';
 import { crowd } from '../src/shared/crowd.js';
 import * as C from '../src/shared/city.js';
 

@@ -1,6 +1,5 @@
 // Drawing between two steps. This file is the same in every game that shares src/shared/smooth.js.
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, assert } from '../testlib/soft.js';
 import { smooth } from '../src/shared/smooth.js';
 
 const close = (a, b) => {

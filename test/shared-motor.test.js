@@ -1,6 +1,5 @@
 // Cars, as every game has them that shares src/shared/motor.js. This file is the same in all of them too.
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, assert } from '../testlib/soft.js';
 import { motor } from '../src/shared/motor.js';
 
 const CARS = {

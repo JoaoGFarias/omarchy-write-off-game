@@ -1,6 +1,5 @@
 // The people of this game. How people move is tested in shared-crowd.test.js.
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, assert } from '../testlib/soft.js';
 import * as P from '../src/crowd.js';
 import { CARS, newCar } from '../src/motor.js';
 
