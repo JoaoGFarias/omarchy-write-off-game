@@ -76,4 +76,6 @@ Change the parts in `src/`, then run `npm run build` to put them together into `
 
 It makes no network requests. Built with Claude Code.
 
+Help is welcome, also without writing code: see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 Licensed under the [MIT licence](LICENSE). The frame around the game (menus, input, loop) grew out of Omarchy's game template, also under the MIT licence, with its own notice in `LICENSE-omarchy`.
