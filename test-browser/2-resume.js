@@ -23,7 +23,7 @@ async () => {
     await wait(120);
     const at = T.own.at;
     key(' ', 'Space');
-    await until(() => T.state !== 'title');
+    await until(() => T.form || T.state === 'playing');
     if (T.form) {
       key(' ', 'Space');
       forms++;

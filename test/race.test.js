@@ -786,6 +786,17 @@ test('a rival comes for you if it feels like it, and only when you are near', ()
   const act = R.rival(r, c, STEP);
   close(act.steer, 0, 0.05);
   assert.equal(act.gas, 1);
+  // A chance of a quarter is 25 numbers in a hundred, from 0 to 24.
+  r.grade = 1;
+  for (const [number, comes] of [
+    [24, true],
+    [25, false],
+  ]) {
+    c.mood = 0;
+    r.roll = () => number;
+    R.rival(r, c, STEP);
+    assert.equal(c.prey, comes);
+  }
   c.mood = 0;
   r.roll = () => 99;
   R.rival(r, c, STEP);
