@@ -1,6 +1,6 @@
 // A race: five rivals, a crowd, a clock, and three ways to win: finish the laps, wreck every rival, or clear the streets.
 // No drawing in here. What happens is told through race.events. build.mjs puts this file into index.html without `import` lines and the word `export`.
-import { BUILDING, PAVEMENT, WATER, WAYS, buildCity, crossing, dice, nearestCrossing, onward, route, tileAt } from './city.js';
+import { BUILDING, PAVEMENT, WATER, WAYS, buildCity, crossing, dice, nearestCrossing, onward, route, tileAt } from './shared/city.js';
 import { CARS, ahead, collide, drive, harm, hitWalls, newCar, spec, speedOf } from './motor.js';
 import { GIRTH, doorstep, dodge, newPerson, scare, stroll, struck, tread } from './crowd.js';
 

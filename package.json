@@ -7,7 +7,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node scripts/build.mjs --check && node --test",
-    "coverage": "node --test --experimental-test-coverage --test-coverage-include=src/city.js --test-coverage-include=src/motor.js --test-coverage-include=src/crowd.js --test-coverage-include=src/race.js --test-coverage-include=src/league.js --test-coverage-include=src/story.js --test-coverage-include=src/shared/kit.js --test-coverage-include=src/shared/binds.js --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100",
+    "coverage": "node --test --experimental-test-coverage --test-coverage-include=src/shared/city.js --test-coverage-include=src/shared/motor.js --test-coverage-include=src/shared/crowd.js --test-coverage-include=src/motor.js --test-coverage-include=src/crowd.js --test-coverage-include=src/race.js --test-coverage-include=src/league.js --test-coverage-include=src/story.js --test-coverage-include=src/shared/kit.js --test-coverage-include=src/shared/binds.js --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100",
     "mutation": "bash scripts/mutation.sh",
     "record": "RECORD=1 node --test test/whole.test.js",
     "check": "npm test && npm run coverage && npm run mutation",
@@ -16,13 +16,19 @@
   },
   "mutationParts": 3,
   "mutation": {
-    "src/city.js": [
-      "test/city.test.js",
+    "src/shared/city.js": [
+      "test/shared-city.test.js",
       "test/whole.test.js"
+    ],
+    "src/shared/motor.js": [
+      "test/shared-motor.test.js"
     ],
     "src/motor.js": [
       "test/motor.test.js",
       "test/whole.test.js"
+    ],
+    "src/shared/crowd.js": [
+      "test/shared-crowd.test.js"
     ],
     "src/crowd.js": [
       "test/crowd.test.js",

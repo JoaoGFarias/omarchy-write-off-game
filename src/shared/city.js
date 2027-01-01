@@ -166,3 +166,32 @@ export function lane(city, n, way, along) {
   const [dx, dz] = WAYS[way];
   return { x: p.x + dx * along - (dz * TILE) / 2, z: p.z + dz * along + (dx * TILE) / 2, angle: Math.atan2(dz, dx) };
 }
+
+// How far a circle is inside a tile that stops things, and which way is out: { nx, nz, deep }, or null.
+export function inWall(city, { x, z, r }, stops = t => t === BUILDING || t === WATER) {
+  let worst = null;
+  for (let row = Math.floor((z - r) / TILE); row <= Math.floor((z + r) / TILE); row++)
+    for (let col = Math.floor((x - r) / TILE); col <= Math.floor((x + r) / TILE); col++) {
+      if (!stops(tileAt(city, (col + 0.5) * TILE, (row + 0.5) * TILE))) continue;
+      const nearX = Math.max(col * TILE, Math.min(x, (col + 1) * TILE));
+      const nearZ = Math.max(row * TILE, Math.min(z, (row + 1) * TILE));
+      const dx = x - nearX;
+      const dz = z - nearZ;
+      const d = Math.hypot(dx, dz);
+      if (d >= r) continue;
+      let out;
+      if (d > 1e-6) out = { nx: dx / d, nz: dz / d, deep: r - d };
+      else {
+        // its middle is inside: leave by the nearest side
+        const gaps = [
+          [x - col * TILE, -1, 0],
+          [(col + 1) * TILE - x, 1, 0],
+          [z - row * TILE, 0, -1],
+          [(row + 1) * TILE - z, 0, 1],
+        ].sort((a, b) => a[0] - b[0])[0];
+        out = { nx: gaps[1], nz: gaps[2], deep: gaps[0] + r };
+      }
+      if (!worst || out.deep > worst.deep) worst = out;
+    }
+  return worst;
+}

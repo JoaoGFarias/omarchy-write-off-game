@@ -1,7 +1,8 @@
+// The city, as every game has it that shares src/shared/city.js. This file is the same in all of them too.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import * as C from '../src/city.js';
+import * as C from '../src/shared/city.js';
 
 const cities = Array.from({ length: 40 }, (_, n) => C.buildCity(n * 31 + 1));
 test('the same seed builds the same city, and another seed another', () => {
@@ -180,4 +181,41 @@ test('each lane runs two metres to the right of the middle of its street', () =>
       [2, -10],
     ],
   );
+});
+
+const field = (...solid) => {
+  const tiles = new Uint8Array(C.W * C.H).fill(C.ROAD);
+  for (const [c, r, kind = C.BUILDING] of solid) tiles[r * C.W + c] = kind;
+  return { tiles };
+};
+
+test('water stops it as well, and a middle inside a wall gets out by the nearest side', () => {
+  assert.ok(C.inWall(field([3, 3, C.WATER]), { x: 11.5, z: 14, r: 1 }));
+  assert.equal(C.inWall(field(), { x: 50, z: 50, r: 1 }), null);
+  assert.deepEqual(
+    [
+      [13, 14],
+      [15, 14],
+      [14, 13],
+      [14, 15],
+    ].map(([x, z]) => C.inWall(field([3, 3]), { x, z, r: 1 })),
+    [
+      { nx: -1, nz: 0, deep: 2 },
+      { nx: 1, nz: 0, deep: 2 },
+      { nx: 0, nz: -1, deep: 2 },
+      { nx: 0, nz: 1, deep: 2 },
+    ],
+  );
+});
+
+test('touching a wall is not being in it; a hair from a corner leaves by the nearer side', () => {
+  assert.equal(C.inWall(field([3, 3]), { x: 11, z: 14, r: 1 }), null);
+  assert.deepEqual(
+    C.inWall(field([0, 0]), { x: -6e-7, z: -8e-7, r: 1 }, t => t === C.BUILDING),
+    { nx: 0, nz: -1, deep: -8e-7 + 1 },
+  );
+});
+
+test('of two walls as deep, the first one found pushes', () => {
+  assert.deepEqual(C.inWall(field([3, 2], [2, 3]), { x: 12.5, z: 12.5, r: 1 }), { nx: 0, nz: 1, deep: 0.5 });
 });

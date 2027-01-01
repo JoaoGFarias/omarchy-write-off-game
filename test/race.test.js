@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BUILDING, PAVEMENT, ROAD, TILE, WATER, crossing, tileAt } from '../src/city.js';
+import { BUILDING, PAVEMENT, ROAD, TILE, WATER, crossing, tileAt } from '../src/shared/city.js';
 import { newPerson } from '../src/crowd.js';
 import { CARS, speedOf } from '../src/motor.js';
 import { DRIVERS, EVENTS } from '../src/league.js';

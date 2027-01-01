@@ -2772,6 +2772,172 @@ function _sharpen(dt) {
   log('info', 'sharpness', share);
   fitPixels();
 }
+// How cars move, crash and come off walls. No drawing in here. Metres, seconds and radians; angle 0 looks east, and angles
+// grow clockwise as seen from above. A car is { kind, x, z, angle, vx, vz, spin, wreck, ... }.
+// Several games share this file, so it is the same in all of them. A game never changes it: it hands `motor` what it wants
+// different, a number or a whole step, and the other steps use that as well.
+//   export const { drive, collide } = motor({ spec: car => CARS[car.kind], springs: 1.4 });
+function motor(own) {
+  const m = {
+    // What a car is like: { long, wide, heavy, push, top, grip, turn }. push: how hard it pulls away. top: its top speed.
+    // grip: how fast it stops sliding sideways. heavy: its weight. bounce: how it springs off walls, if not like the others.
+    spec: car => car.tune,
+    brakes: 26, // metres a second, each second
+    backwards: 0.35, // its top speed in reverse, as a share
+    slows: { wreck: 3, hand: 1.6, gas: 0.02, none: 0.5 }, // what slows it while it rolls
+    crawl: 6, // it turns fully from this pace on
+    stiff: 0.45, // how much less it turns at its top speed
+    answers: 10, // how fast it follows the wheel
+    hand: { grip: 0.22, turn: 1.35 }, // what the handbrake makes of its grip and its turning
+    walls: 1.25, // 1 stops dead at a wall, 2 comes back as fast as it came
+    cars: 1.3, // the same between two cars
+
+    speedOf: car => Math.hypot(car.vx, car.vz),
+    // How fast it goes the way it points (negative when it goes backwards), and how fast it slides to its right.
+    ahead: car => car.vx * Math.cos(car.angle) + car.vz * Math.sin(car.angle),
+    slide: car => car.vz * Math.cos(car.angle) - car.vx * Math.sin(car.angle),
+
+    // What is left of a slide after dt, and of the turning.
+    slip: (car, side, hand, dt) => side * Math.exp(-(hand ? m.spec(car).grip * m.hand.grip : m.spec(car).grip) * dt),
+    turn: (car, want, dt) => car.spin + (want - car.spin) * (1 - Math.exp(-m.answers * dt)),
+
+    // One step. gas -1..1 (against the way it goes, it brakes), steer -1..1, hand: the handbrake.
+    drive(car, { gas = 0, steer = 0, hand = false }, dt) {
+      const k = m.spec(car);
+      const cos = Math.cos(car.angle);
+      const sin = Math.sin(car.angle);
+      let along = car.vx * cos + car.vz * sin;
+      let side = car.vz * cos - car.vx * sin;
+      const braking = Math.sign(gas) !== Math.sign(along) && Math.abs(along) > 0.5;
+      // Stryker disable EqualityOperator: with no gas there is no push, whichever the limit
+      const limit = gas > 0 ? k.top : k.top * m.backwards;
+      // Stryker restore EqualityOperator
+      if (!car.wreck) along += gas * (braking ? m.brakes : k.push * Math.max(0, 1 - Math.abs(along) / limit)) * dt;
+      along *= Math.exp(-(car.wreck ? m.slows.wreck : hand ? m.slows.hand : gas ? m.slows.gas : m.slows.none) * dt);
+      side = m.slip(car, side, hand, dt);
+      // It turns as it rolls: hardly at a crawl, most at town speed, and less when fast.
+      const pace = Math.abs(along);
+      const want = car.wreck
+        ? 0
+        : steer *
+          k.turn *
+          Math.min(1, pace / m.crawl) *
+          (1 - m.stiff * Math.min(1, pace / k.top)) *
+          Math.sign(along) *
+          (hand ? m.hand.turn : 1);
+      car.spin = m.turn(car, want, dt);
+      car.vx = along * cos - side * sin;
+      car.vz = along * sin + side * cos;
+      car.angle += car.spin * dt;
+      car.x += car.vx * dt;
+      car.z += car.vz * dt;
+    },
+
+    // Three circles along a car stand for its body.
+    circles(car) {
+      const { long, wide } = m.spec(car);
+      const r = wide / 2;
+      const reach = long / 2 - r;
+      const cos = Math.cos(car.angle);
+      const sin = Math.sin(car.angle);
+      return [reach, 0, -reach].map(d => ({ x: car.x + cos * d, z: car.z + sin * d, r }));
+    },
+
+    // How hard it is to turn.
+    inertia(car) {
+      const { long, wide, heavy } = m.spec(car);
+      return (heavy * (long * long + wide * wide)) / 12;
+    },
+
+    // A push at a point, which also turns the car.
+    shove(car, x, z, px, pz) {
+      const { heavy } = m.spec(car);
+      car.vx += px / heavy;
+      car.vz += pz / heavy;
+      car.spin += ((x - car.x) * pz - (z - car.z) * px) / m.inertia(car);
+    },
+
+    // How fast a point of the car moves, and how easily it gives way there.
+    paceAt: (car, x, z) => [car.vx - car.spin * (z - car.z), car.vz + car.spin * (x - car.x)],
+    easeAt(car, x, z, nx, nz) {
+      const arm = (x - car.x) * nz - (z - car.z) * nx;
+      return 1 / m.spec(car).heavy + (arm * arm) / m.inertia(car);
+    },
+
+    // Keeps a car out of walls. inside({ x, z, r }) says how far a circle is in one, and which way is out: { nx, nz, deep },
+    // or null. Returns how hard it hit, in metres a second.
+    hitWalls(car, inside) {
+      let hard = 0;
+      for (let k = 0; k < 3; k++) {
+        const c = m.circles(car)[k];
+        const out = inside(c);
+        if (!out) continue;
+        const { nx, nz, deep } = out;
+        const x = c.x - nx * c.r;
+        const z = c.z - nz * c.r;
+        car.x += nx * deep;
+        car.z += nz * deep;
+        const [vx, vz] = m.paceAt(car, x, z);
+        const into = -(vx * nx + vz * nz);
+        // Stryker disable EqualityOperator: with no closing speed the push is nothing either way
+        if (into <= 0) continue;
+        // Stryker restore EqualityOperator
+        const push = (into * (m.spec(car).bounce ?? m.walls)) / m.easeAt(car, x, z, nx, nz);
+        m.shove(car, x, z, nx * push, nz * push);
+        hard = Math.max(hard, into);
+      }
+      return hard;
+    },
+
+    // Two cars that can't touch, known at once: only a quick way out, or one flies over the other.
+    // Stryker disable all: a weaker test only looks at more pairs that can't touch
+    apart(a, b) {
+      const far = (m.spec(a).long + m.spec(b).long) / 2;
+      return Math.abs(a.x - b.x) > far || Math.abs(a.z - b.z) > far;
+    },
+    // Stryker restore all
+
+    // Two cars: parts them if they touch, and swaps their pushes. Returns how hard they met, or 0.
+    collide(a, b) {
+      if (m.apart(a, b)) return 0;
+      let worst = null;
+      const around = m.circles(b);
+      for (const p of m.circles(a))
+        for (const q of around) {
+          const dx = q.x - p.x;
+          const dz = q.z - p.z;
+          const d = Math.hypot(dx, dz) || 1e-6;
+          const deep = p.r + q.r - d;
+          if (deep > 0 && (!worst || deep > worst.deep))
+            worst = { deep, nx: dx / d, nz: dz / d, x: p.x + (dx / d) * p.r, z: p.z + (dz / d) * p.r };
+        }
+      if (!worst) return 0;
+      const { nx, nz, deep, x, z } = worst;
+      const ma = m.spec(a).heavy;
+      const mb = m.spec(b).heavy;
+      const share = mb / (ma + mb);
+      a.x -= nx * deep * share;
+      a.z -= nz * deep * share;
+      b.x += nx * deep * (1 - share);
+      b.z += nz * deep * (1 - share);
+      const [ax, az] = m.paceAt(a, x, z);
+      const [bx, bz] = m.paceAt(b, x, z);
+      const into = (ax - bx) * nx + (az - bz) * nz;
+      // Stryker disable EqualityOperator: with no closing speed the push is nothing, and 0 is returned either way
+      if (into <= 0) return 0;
+      // Stryker restore EqualityOperator
+      const push = (into * m.cars) / (m.easeAt(a, x, z, nx, nz) + m.easeAt(b, x, z, nx, nz));
+      m.shove(a, x, z, -nx * push, -nz * push);
+      m.shove(b, x, z, nx * push, nz * push);
+      return into;
+    },
+
+    // Harm from a crash that hard: scratches cost nothing, and it grows with speed.
+    harm: hard => Math.max(0, hard - 4) * 2.2,
+    ...own,
+  };
+  return m;
+}
 // A city made from a seed: streets on a grid, a river with bridges, blocks of buildings, parks and yards.
 // No drawing in here, so all of it can be tested. build.mjs puts this file into index.html without the word `export`.
 // The map is W by H tiles. A street is two tiles wide, one for each way, and people drive on the right.
@@ -2940,80 +3106,6 @@ function lane(city, n, way, along) {
   const [dx, dz] = WAYS[way];
   return { x: p.x + dx * along - (dz * TILE) / 2, z: p.z + dz * along + (dx * TILE) / 2, angle: Math.atan2(dz, dx) };
 }
-// How cars move, slide, crash and break. No drawing in here. Metres, seconds and radians; angle 0 looks east, and
-// angles grow clockwise as seen from above. A car is { kind, x, z, angle, vx, vz, spin, hp, ... }.
-// build.mjs puts this file into index.html without the word `export`.
-
-// push: how hard it pulls away. top: its top speed. grip: how fast it stops sliding sideways. heavy: its weight.
-const CARS = {
-  coupe: { long: 4.4, wide: 2, push: 16, top: 33, grip: 6.5, turn: 2.6, heavy: 1.3, hp: 100 },
-  runabout: { long: 3.6, wide: 1.8, push: 15, top: 30, grip: 7.5, turn: 2.9, heavy: 0.9, hp: 70 },
-  taxi: { long: 4.5, wide: 1.9, push: 14, top: 31, grip: 6, turn: 2.5, heavy: 1.3, hp: 90 },
-  racer: { long: 4.4, wide: 2, push: 19, top: 38, grip: 6.5, turn: 2.7, heavy: 1.1, hp: 75 },
-  icecream: { long: 5, wide: 2.1, push: 12, top: 28, grip: 5, turn: 2.2, heavy: 2, hp: 120 },
-  hearse: { long: 5.6, wide: 2, push: 13, top: 32, grip: 5, turn: 2.2, heavy: 1.8, hp: 115 },
-  lorry: { long: 7, wide: 2.4, push: 10, top: 26, grip: 4.5, turn: 1.8, heavy: 4, hp: 190 },
-};
-
-// What a car is like now: `tune` stands in for its kind when parts or perks have changed it.
-const spec = car => car.tune ?? CARS[car.kind];
-const newCar = (kind, x, z, angle) => ({ kind, x, z, angle, vx: 0, vz: 0, spin: 0, hp: CARS[kind].hp, wreck: false });
-const speedOf = car => Math.hypot(car.vx, car.vz);
-// How fast it goes the way it points: negative when it goes backwards.
-const ahead = car => car.vx * Math.cos(car.angle) + car.vz * Math.sin(car.angle);
-
-// One step. gas -1..1 (against the way it goes, it brakes), steer -1..1, hand: the handbrake.
-function drive(car, { gas = 0, steer = 0, hand = false }, dt) {
-  const k = spec(car);
-  const cos = Math.cos(car.angle);
-  const sin = Math.sin(car.angle);
-  let along = car.vx * cos + car.vz * sin;
-  let side = car.vz * cos - car.vx * sin;
-  const braking = Math.sign(gas) !== Math.sign(along) && Math.abs(along) > 0.5;
-  // Stryker disable EqualityOperator: with no gas there is no push, whichever the limit
-  const limit = gas > 0 ? k.top : k.top * 0.35;
-  // Stryker restore EqualityOperator
-  if (!car.wreck) along += gas * (braking ? 26 : k.push * Math.max(0, 1 - Math.abs(along) / limit)) * dt;
-  along *= Math.exp(-(car.wreck ? 3 : hand ? 1.6 : gas ? 0.02 : 0.5) * dt);
-  side *= Math.exp(-(hand ? k.grip * 0.22 : k.grip) * dt);
-  // It turns as it rolls: hardly at a crawl, most at town speed, and less when fast.
-  const pace = Math.abs(along);
-  const want = car.wreck
-    ? 0
-    : steer * k.turn * Math.min(1, pace / 6) * (1 - 0.45 * Math.min(1, pace / k.top)) * Math.sign(along) * (hand ? 1.35 : 1);
-  car.spin += (want - car.spin) * (1 - Math.exp(-10 * dt));
-  car.vx = along * cos - side * sin;
-  car.vz = along * sin + side * cos;
-  car.angle += car.spin * dt;
-  car.x += car.vx * dt;
-  car.z += car.vz * dt;
-}
-
-// Three circles along a car stand for its body.
-function circles(car) {
-  const { long, wide } = spec(car);
-  const r = wide / 2;
-  const reach = long / 2 - r;
-  const cos = Math.cos(car.angle);
-  const sin = Math.sin(car.angle);
-  return [reach, 0, -reach].map(d => ({ x: car.x + cos * d, z: car.z + sin * d, r }));
-}
-
-// A push at a point, which also turns the car.
-function shove(car, x, z, px, pz) {
-  const { long, wide, heavy } = spec(car);
-  const turn = (heavy * (long * long + wide * wide)) / 12;
-  car.vx += px / heavy;
-  car.vz += pz / heavy;
-  car.spin += ((x - car.x) * pz - (z - car.z) * px) / turn;
-}
-
-const paceAt = (car, x, z) => [car.vx - car.spin * (z - car.z), car.vz + car.spin * (x - car.x)];
-const easeAt = (car, x, z, nx, nz) => {
-  const { long, wide, heavy } = spec(car);
-  const arm = (x - car.x) * nz - (z - car.z) * nx;
-  return 1 / heavy + (arm * arm) / ((heavy * (long * long + wide * wide)) / 12);
-};
 
 // How far a circle is inside a tile that stops things, and which way is out: { nx, nz, deep }, or null.
 function inWall(city, { x, z, r }, stops = t => t === BUILDING || t === WATER) {
@@ -3043,210 +3135,176 @@ function inWall(city, { x, z, r }, stops = t => t === BUILDING || t === WATER) {
     }
   return worst;
 }
+// The cars of this game. How they move and crash is in shared/motor.js; what is different here is handed to it below.
 
+// push: how hard it pulls away. top: its top speed. grip: how fast it stops sliding sideways. heavy: its weight.
+const CARS = {
+  coupe: { long: 4.4, wide: 2, push: 16, top: 33, grip: 6.5, turn: 2.6, heavy: 1.3, hp: 100 },
+  runabout: { long: 3.6, wide: 1.8, push: 15, top: 30, grip: 7.5, turn: 2.9, heavy: 0.9, hp: 70 },
+  taxi: { long: 4.5, wide: 1.9, push: 14, top: 31, grip: 6, turn: 2.5, heavy: 1.3, hp: 90 },
+  racer: { long: 4.4, wide: 2, push: 19, top: 38, grip: 6.5, turn: 2.7, heavy: 1.1, hp: 75 },
+  icecream: { long: 5, wide: 2.1, push: 12, top: 28, grip: 5, turn: 2.2, heavy: 2, hp: 120 },
+  hearse: { long: 5.6, wide: 2, push: 13, top: 32, grip: 5, turn: 2.2, heavy: 1.8, hp: 115 },
+  lorry: { long: 7, wide: 2.4, push: 10, top: 26, grip: 4.5, turn: 1.8, heavy: 4, hp: 190 },
+};
+
+// What a car is like now: `tune` stands in for its kind when parts or perks have changed it.
+const spec = car => car.tune ?? CARS[car.kind];
+const newCar = (kind, x, z, angle) => ({ kind, x, z, angle, vx: 0, vz: 0, spin: 0, hp: CARS[kind].hp, wreck: false });
+
+const cars = motor({ spec });
+const { drive, circles, collide, speedOf, ahead, harm } = cars;
 // Keeps a car out of walls and water, or out of whatever `stops` names. Returns how hard it hit, in metres a second.
-function hitWalls(city, car, stops) {
-  let hard = 0;
-  for (let k = 0; k < 3; k++) {
-    const c = circles(car)[k];
-    const out = inWall(city, c, stops);
-    if (!out) continue;
-    const { nx, nz, deep } = out;
-    const x = c.x - nx * c.r;
-    const z = c.z - nz * c.r;
-    car.x += nx * deep;
-    car.z += nz * deep;
-    const [vx, vz] = paceAt(car, x, z);
-    const into = -(vx * nx + vz * nz);
-    // Stryker disable EqualityOperator: with no closing speed the push is nothing either way
-    if (into <= 0) continue;
-    // Stryker restore EqualityOperator
-    const push = (into * (spec(car).bounce ?? 1.25)) / easeAt(car, x, z, nx, nz);
-    shove(car, x, z, nx * push, nz * push);
-    hard = Math.max(hard, into);
-  }
-  return hard;
-}
-
-// Two cars: parts them if they touch, and swaps their pushes. Returns how hard they met, or 0.
-function collide(a, b) {
-  // Only a quick way out for cars too far apart to touch: looking further gives the same answer.
-  const sum = spec(a).long + spec(b).long;
-  // Stryker disable ArithmeticOperator: a longer reach only looks at more pairs that can't touch
-  const far = sum / 2;
-  // Stryker restore ArithmeticOperator
-  // Stryker disable ConditionalExpression,EqualityOperator,LogicalOperator: a weaker test only looks at more pairs that can't touch
-  if (Math.abs(a.x - b.x) > far || Math.abs(a.z - b.z) > far) return 0;
-  // Stryker restore ConditionalExpression,EqualityOperator,LogicalOperator
-  let worst = null;
-  for (const p of circles(a))
-    for (const q of circles(b)) {
-      const dx = q.x - p.x;
-      const dz = q.z - p.z;
-      const d = Math.hypot(dx, dz) || 1e-6;
-      const deep = p.r + q.r - d;
-      if (deep > 0 && (!worst || deep > worst.deep))
-        worst = { deep, nx: dx / d, nz: dz / d, x: p.x + (dx / d) * p.r, z: p.z + (dz / d) * p.r };
-    }
-  if (!worst) return 0;
-  const { nx, nz, deep, x, z } = worst;
-  const ma = spec(a).heavy;
-  const mb = spec(b).heavy;
-  const share = mb / (ma + mb);
-  a.x -= nx * deep * share;
-  a.z -= nz * deep * share;
-  b.x += nx * deep * (1 - share);
-  b.z += nz * deep * (1 - share);
-  const [ax, az] = paceAt(a, x, z);
-  const [bx, bz] = paceAt(b, x, z);
-  const into = (ax - bx) * nx + (az - bz) * nz;
-  // Stryker disable EqualityOperator: with no closing speed the push is nothing, and 0 is returned either way
-  if (into <= 0) return 0;
-  // Stryker restore EqualityOperator
-  const push = (into * 1.3) / (easeAt(a, x, z, nx, nz) + easeAt(b, x, z, nx, nz));
-  shove(a, x, z, -nx * push, -nz * push);
-  shove(b, x, z, nx * push, nz * push);
-  return into;
-}
-
-// Harm from a crash that hard: scratches cost nothing, and it grows with speed.
-const harm = hard => Math.max(0, hard - 4) * 2.2;
+const hitWalls = (city, car, stops) => cars.hitWalls(car, c => inWall(city, c, stops));
 // The people in the street: all of them adults. They stroll along the pavements, run from danger, and get hit.
 // No drawing in here. A person is { x, z, angle, look, hp, state, clock, goal }.
-// build.mjs puts this file into index.html without the word `export`.
+// Several games share this file, so it is the same in all of them. A game never changes it: it hands `crowd` what it wants
+// different, a number or a whole step, and the other steps use that as well. It must hand in `spec`, what a car is like.
 
-const GIRTH = 0.45;
-const STROLL = 1.5;
-const RUN = 5.2;
-// The kinds of people, in this order: anyone, a suit, a docker, a pensioner. slow: how fast they are beside the others.
-const LOOKS = [{ slow: 1 }, { slow: 1.05 }, { slow: 0.95 }, { slow: 0.6 }];
-const newPerson = (x, z, look, angle = 0) => ({ x, z, angle, look, hp: 20, state: 'walk', clock: 0, goal: null });
-const walkable = t => t === PAVEMENT || t === PARK;
 const middle = (col, row) => ({ x: (col + 0.5) * TILE, z: (row + 0.5) * TILE });
 
-// Where to stroll next: on ahead if that can be walked, now and then round a corner, and back only from a dead end.
-function nextGoal(city, person, roll) {
-  const col = Math.floor(person.x / TILE);
-  const row = Math.floor(person.z / TILE);
-  const facing = ((Math.round(person.angle / (Math.PI / 2)) % 4) + 4) % 4;
-  const free = [];
-  for (const turn of [0, 1, 3]) {
-    const way = (facing + turn) % 4;
-    const [dx, dz] = WAYS[way];
-    const to = middle(col + dx, row + dz);
-    if (walkable(tileAt(city, to.x, to.z))) free.push(to);
-  }
-  if (free.length) return free.length > 1 && roll(5) === 0 ? free[1 + roll(free.length - 1)] : free[0];
-  const [dx, dz] = WAYS[(facing + 2) % 4];
-  const to = middle(col + dx, row + dz);
-  return walkable(tileAt(city, to.x, to.z)) ? to : middle(col, row);
-}
+function crowd(own) {
+  const p = {
+    girth: 0.45, // the radius of somebody
+    strolls: 1.5,
+    runs: 5.2, // metres a second
+    hp: 20,
+    // The kinds of people, in this order: anyone, a suit, a docker, a pensioner. slow: how fast they are beside the others.
+    looks: [{ slow: 1 }, { slow: 1.05 }, { slow: 0.95 }, { slow: 0.6 }],
+    newPerson: (x, z, look, angle = 0) => ({ x, z, angle, look, hp: p.hp, state: 'walk', clock: 0, goal: null }),
+    walkable: t => t === PAVEMENT || t === PARK,
+    // Where to stroll next: on ahead if that can be walked, now and then round a corner, and back only from a dead end.
+    nextGoal(city, person, roll) {
+      const col = Math.floor(person.x / TILE);
+      const row = Math.floor(person.z / TILE);
+      const facing = ((Math.round(person.angle / (Math.PI / 2)) % 4) + 4) % 4;
+      const free = [];
+      for (const turn of [0, 1, 3]) {
+        const way = (facing + turn) % 4;
+        const [dx, dz] = WAYS[way];
+        const to = middle(col + dx, row + dz);
+        if (p.walkable(tileAt(city, to.x, to.z))) free.push(to);
+      }
+      if (free.length) return free.length > 1 && roll(5) === 0 ? free[1 + roll(free.length - 1)] : free[0];
+      const [dx, dz] = WAYS[(facing + 2) % 4];
+      const to = middle(col + dx, row + dz);
+      return p.walkable(tileAt(city, to.x, to.z)) ? to : middle(col, row);
+    },
 
-// Frightens someone away from a spot, for that many seconds.
-function scare(person, x, z, seconds) {
-  if (person.state === 'dead') return;
-  person.angle = Math.atan2(person.z - z, person.x - x);
-  person.state = 'flee';
-  person.clock = Math.max(person.clock, seconds);
-  person.goal = null;
-}
+    // Frightens someone away from a spot, for that many seconds.
+    scare(person, x, z, seconds) {
+      if (person.state === 'dead') return;
+      person.angle = Math.atan2(person.z - z, person.x - x);
+      person.state = 'flee';
+      person.clock = Math.max(person.clock, seconds);
+      person.goal = null;
+    },
 
-// Moves someone and slides them along whatever is in the way. True if something was.
-function tread(city, person, dx, dz) {
-  person.x += dx;
-  person.z += dz;
-  let met = false;
-  for (let k = 0; k < 2; k++) {
-    const out = inWall(city, { x: person.x, z: person.z, r: GIRTH });
-    if (!out) break;
-    person.x += out.nx * out.deep;
-    person.z += out.nz * out.deep;
-    met = true;
-  }
-  return met;
-}
+    // Moves someone and slides them along whatever is in the way. True if something was.
+    tread(city, person, dx, dz) {
+      person.x += dx;
+      person.z += dz;
+      let met = false;
+      for (let k = 0; k < 2; k++) {
+        const out = inWall(city, { x: person.x, z: person.z, r: p.girth });
+        if (!out) break;
+        person.x += out.nx * out.deep;
+        person.z += out.nz * out.deep;
+        met = true;
+      }
+      return met;
+    },
 
-function stroll(city, person, roll, dt) {
-  if (person.state === 'dead') return;
-  const pace = LOOKS[person.look].slow * dt;
-  if (person.state === 'flee') {
-    person.clock -= dt;
-    if (tread(city, person, Math.cos(person.angle) * RUN * pace, Math.sin(person.angle) * RUN * pace))
-      person.angle += (roll(2) ? 1 : -1) * (0.6 + roll(10) / 10);
-    if (person.clock <= 0) {
-      person.state = 'walk';
+    stroll(city, person, roll, dt) {
+      if (person.state === 'dead') return;
+      const pace = p.looks[person.look].slow * dt;
+      if (person.state === 'flee') {
+        person.clock -= dt;
+        if (p.tread(city, person, Math.cos(person.angle) * p.runs * pace, Math.sin(person.angle) * p.runs * pace))
+          person.angle += (roll(2) ? 1 : -1) * (0.6 + roll(10) / 10);
+        if (person.clock <= 0) {
+          person.state = 'walk';
+          person.clock = 0;
+        }
+        return;
+      }
+      person.goal ??= p.nextGoal(city, person, roll);
+      const dx = person.goal.x - person.x;
+      const dz = person.goal.z - person.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 0.3) {
+        person.goal = null;
+        return;
+      }
+      person.angle = Math.atan2(dz, dx);
+      if (p.tread(city, person, (dx / d) * Math.min(d, p.strolls * pace), (dz / d) * Math.min(d, p.strolls * pace))) person.goal = null;
+    },
+
+    // Whether a car is touching someone: how fast it bears down on them there, or -1 when it isn't touching.
+    struck(car, person, girth = p.girth) {
+      const { long, wide } = p.spec(car);
+      const dx = person.x - car.x;
+      const dz = person.z - car.z;
+      const cos = Math.cos(car.angle);
+      const sin = Math.sin(car.angle);
+      const along = dx * cos + dz * sin;
+      const side = dz * cos - dx * sin;
+      if (Math.hypot(Math.max(0, Math.abs(along) - long / 2), Math.max(0, Math.abs(side) - wide / 2)) >= girth) return -1;
+      const vx = car.vx - car.spin * dz;
+      const vz = car.vz + car.spin * dx;
+      const d = Math.hypot(dx, dz) || 1;
+      return Math.max(0, (vx * dx + vz * dz) / d);
+    },
+
+    // Someone is about to be run over: a car comes at them fast, within a second or so. They jump aside, across its path.
+    dodge(car, person) {
+      const v = Math.hypot(car.vx, car.vz);
+      const dx = person.x - car.x;
+      const dz = person.z - car.z;
+      const along = (dx * car.vx + dz * car.vz) / (v || 1);
+      const side = (dz * car.vx - dx * car.vz) / (v || 1);
+      if (v < 5 || along < 0 || along > v * 1.1 || Math.abs(side) > 3) return false;
+      const away = Math.atan2(car.vz, car.vx) + ((side < 0 ? -1 : 1) * Math.PI) / 2;
+      person.angle = away;
+      person.state = 'flee';
+      person.clock = Math.max(person.clock, 1.5);
+      person.goal = null;
+      return true;
+    },
+
+    // Takes health off someone. True if that killed them.
+    wound(person, much) {
+      if (person.state === 'dead') return false;
+      person.hp -= much;
+      if (person.hp > 0) return false;
+      person.state = 'dead';
       person.clock = 0;
-    }
-    return;
-  }
-  person.goal ??= nextGoal(city, person, roll);
-  const dx = person.goal.x - person.x;
-  const dz = person.goal.z - person.z;
-  const d = Math.hypot(dx, dz);
-  if (d < 0.3) {
-    person.goal = null;
-    return;
-  }
-  person.angle = Math.atan2(dz, dx);
-  if (tread(city, person, (dx / d) * Math.min(d, STROLL * pace), (dz / d) * Math.min(d, STROLL * pace))) person.goal = null;
-}
+      return true;
+    },
 
-// Whether a car is touching someone: how fast it bears down on them there, or -1 when it isn't touching.
-function struck(car, person, girth = GIRTH) {
-  const { long, wide } = spec(car);
-  const dx = person.x - car.x;
-  const dz = person.z - car.z;
-  const cos = Math.cos(car.angle);
-  const sin = Math.sin(car.angle);
-  const along = dx * cos + dz * sin;
-  const side = dz * cos - dx * sin;
-  const a = Math.max(-long / 2, Math.min(long / 2, along));
-  const b = Math.max(-wide / 2, Math.min(wide / 2, side));
-  if (Math.hypot(along - a, side - b) >= girth) return -1;
-  const vx = car.vx - car.spin * dz;
-  const vz = car.vz + car.spin * dx;
-  const d = Math.hypot(dx, dz) || 1;
-  return Math.max(0, (vx * dx + vz * dz) / d);
+    // A place on a pavement or in a park between `near` and `far` metres from a spot, for someone new; null if a few tries find none.
+    doorstep(city, x, z, near, far, roll) {
+      // Stryker disable EqualityOperator: one try more or less is no difference
+      for (let k = 0; k < 12; k++) {
+        // Stryker restore EqualityOperator
+        const a = roll(628) / 100;
+        const d = near + roll(Math.round((far - near) * 10)) / 10;
+        const col = Math.floor((x + Math.cos(a) * d) / TILE);
+        const row = Math.floor((z + Math.sin(a) * d) / TILE);
+        const at = middle(col, row);
+        if (p.walkable(tileAt(city, at.x, at.z)) && Math.hypot(at.x - x, at.z - z) >= near) return at;
+      }
+      return null;
+    },
+    ...own,
+  };
+  return p;
 }
+// The people of this game. How they stroll, run and get hit is in shared/crowd.js; what is different here is handed to it.
 
-// Someone is about to be run over: a car comes at them fast, within a second or so. They jump aside, across its path.
-function dodge(car, person) {
-  const v = Math.hypot(car.vx, car.vz);
-  const dx = person.x - car.x;
-  const dz = person.z - car.z;
-  const along = (dx * car.vx + dz * car.vz) / (v || 1);
-  const side = (dz * car.vx - dx * car.vz) / (v || 1);
-  if (v < 5 || along < 0 || along > v * 1.1 || Math.abs(side) > 3) return false;
-  const away = Math.atan2(car.vz, car.vx) + ((side < 0 ? -1 : 1) * Math.PI) / 2;
-  person.angle = away;
-  person.state = 'flee';
-  person.clock = Math.max(person.clock, 1.5);
-  person.goal = null;
-  return true;
-}
-
-// Takes health off someone. True if that killed them.
-function wound(person, much) {
-  if (person.state === 'dead') return false;
-  person.hp -= much;
-  if (person.hp > 0) return false;
-  person.state = 'dead';
-  person.clock = 0;
-  return true;
-}
-
-// A place on a pavement or in a park between `near` and `far` metres from a spot, for someone new; null if a few tries find none.
-function doorstep(city, x, z, near, far, roll) {
-  for (let k = 0; k < 12; k++) {
-    const a = roll(628) / 100;
-    const d = near + roll(Math.round((far - near) * 10)) / 10;
-    const col = Math.floor((x + Math.cos(a) * d) / TILE);
-    const row = Math.floor((z + Math.sin(a) * d) / TILE);
-    const at = middle(col, row);
-    if (walkable(tileAt(city, at.x, at.z)) && Math.hypot(at.x - x, at.z - z) >= near) return at;
-  }
-  return null;
-}
+const townsfolk = crowd({ spec });
+const { newPerson, nextGoal, scare, tread, stroll, struck, dodge, wound, doorstep } = townsfolk;
+const { girth: GIRTH, strolls: STROLL, runs: RUN, looks: LOOKS } = townsfolk;
 // A race: five rivals, a crowd, a clock, and three ways to win: finish the laps, wreck every rival, or clear the streets.
 // No drawing in here. What happens is told through race.events. build.mjs puts this file into index.html without `import` lines and the word `export`.
 

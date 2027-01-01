@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildCity, onward } from '../src/city.js';
+import { buildCity, onward } from '../src/shared/city.js';
 import { CARS } from '../src/motor.js';
 import * as L from '../src/league.js';
 import { lap } from '../src/race.js';
