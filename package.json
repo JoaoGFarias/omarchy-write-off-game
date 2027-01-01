@@ -6,6 +6,7 @@
   "license": "MIT",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "release": "node scripts/release.mjs",
     "test": "node scripts/build.mjs --check && node --test",
     "coverage": "node --test --experimental-test-coverage --test-coverage-include=src/shared/city.js --test-coverage-include=src/shared/smooth.js --test-coverage-include=src/shared/motor.js --test-coverage-include=src/shared/crowd.js --test-coverage-include=src/motor.js --test-coverage-include=src/crowd.js --test-coverage-include=src/race.js --test-coverage-include=src/league.js --test-coverage-include=src/story.js --test-coverage-include=src/shared/kit.js --test-coverage-include=src/shared/binds.js --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100",
     "mutation": "bash scripts/mutation.sh",
