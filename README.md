@@ -24,6 +24,8 @@ It then appears in Game Vibes as **Write-Off**. To remove it: `omarchy games vib
 
 ### Windows, Mac and other Linux
 
+It can't be played on our website, although it would run in any browser: GitHub hosts the site, and its rules don't allow content that glorifies violence. This game rewards running people over, so it is a download only. [More about that](https://lantern-row-games.github.io/write-off/#why).
+
 Download [write-off.zip](https://github.com/lantern-row-games/omarchy-write-off-game/releases/latest/download/write-off.zip), unpack the whole folder, and open `index.html` in it with Chrome, Edge, Chromium or Firefox. It needs no internet connection. It has been tried in Chromium on Linux only.
 
 ## Play
