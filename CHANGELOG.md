@@ -4,6 +4,8 @@ Numbers are MAJOR.MINOR.PATCH. MAJOR: something saved or shared from before no l
 
 ## Next
 
+## 1.1.0 (2027-01-02)
+
 - Cars that are hit slide and spin for longer, and everything moves smoothly on every screen.
 
 ## 1.0.0 (2026-12-31)
