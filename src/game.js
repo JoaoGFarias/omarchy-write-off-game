@@ -94,9 +94,9 @@ function build() {
   readyCars();
   readyPeople();
   props = {
-    b: many(BOX, std('#ffffff'), 5200),
-    t: many(TUBE, std('#ffffff'), 3600),
-    g: many(BOX, new THREE.MeshBasicMaterial({ color: '#ffffff' }), 700, false),
+    b: many(BOX, seeThrough(std('#ffffff')), 5200),
+    t: many(TUBE, seeThrough(std('#ffffff')), 3600),
+    g: many(BOX, seeThrough(new THREE.MeshBasicMaterial({ color: '#ffffff' })), 700, false),
   };
   blots = many(
     new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2),
@@ -110,9 +110,14 @@ function build() {
     700,
     false,
   );
-  puffs = many(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.85 }), 320, false);
-  ramps = many(rampShape(), std('#ffffff', { side: THREE.DoubleSide }), 90);
-  barrelViews = many(TUBE, std('#ffffff', { roughness: 0.4 }), 160 * 3);
+  puffs = many(
+    new THREE.IcosahedronGeometry(1, 0),
+    seeThrough(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.85 })),
+    320,
+    false,
+  );
+  ramps = many(rampShape(), seeThrough(std('#ffffff', { side: THREE.DoubleSide })), 90);
+  barrelViews = many(TUBE, seeThrough(std('#ffffff', { roughness: 0.4 })), 160 * 3);
   gateView = new THREE.Group();
   const flag = new THREE.MeshBasicMaterial({
     color: PALETTE.yellow,
@@ -174,19 +179,23 @@ function resized() {
   fitPixels();
 }
 
+function dropCar(model) {
+  scene.remove(model);
+  model.traverse(o => {
+    if (o.userData.fused) o.geometry.dispose();
+  });
+}
+
 function reset() {
+  endHome();
   race = newRace(entry(own), own, own.grade, FIXED_SEED ? 7 : 1 + Math.floor(random() * 1e9));
   if (cityOf !== EVENTS[own.at].seed) {
     buildTown(race.city);
     cityOf = EVENTS[own.at].seed;
   }
   race.sinks = edge.open ? edge.after : 0;
-  for (const v of views.values()) {
-    scene.remove(v);
-    v.traverse(o => {
-      if (o.userData.fused) o.geometry.dispose();
-    });
-  }
+  clearStage();
+  for (const v of views.values()) dropCar(v);
   views = new Map(race.cars.map(c => [c, carView(c)]));
   bodies = [];
   litter = [];
@@ -207,6 +216,7 @@ function reset() {
     y: 5,
     turn: race.me.angle,
     far: 9,
+    room: 9,
   });
 }
 
@@ -342,6 +352,7 @@ function show_(event) {
     if (!calm()) shake = Math.max(shake, 0.8 * volume);
   }
   if (event.what === 'wreck') {
+    lastWreck = race.cars.find(c => c.name === event.name);
     const text = say(event.mine ? 'wrecked' : 'outNow', { who: event.name });
     herald(text, 3);
     urge(text);
@@ -405,12 +416,21 @@ function finish() {
     'over-money',
     got.prize ? say('prize', { n: formatScore(got.prize), all: formatScore(own.credits) }) : say('kept', { n: formatScore(own.credits) }),
   );
-  fill($('again'), won ? 'nextRace' : 'again');
+  result = got;
+  sayNext();
   endRound(won, {
     title: say(got.last ? 'won' : won ? 'youWon' : how === 'time' ? 'timeUp' : 'writtenOff'),
     detail: sentences(lines, LANG),
   });
   quiet();
+  beginLast(how);
+}
+
+// What Space does on the end page. A fixed seed skips the forms. Once a form was read there, it does something else.
+let result = null;
+function sayNext() {
+  const key = spaceDoes(own.file, result);
+  fill($('again'), FIXED_SEED && key === 'toFile' ? 'again' : key);
 }
 
 // The clock is running, so the race waits while the player is in another window.
@@ -573,7 +593,7 @@ function drawCars(dt, k, going, ease) {
     if (car.wreck && !model.burnt) {
       model.burnt = true;
       model.traverse(o => {
-        if (o.isMesh) o.material = scorched;
+        if (o.isMesh) o.material = car.kind === 'coupe' ? ownScorched : scorched;
       });
     }
   }
@@ -587,22 +607,17 @@ function followCar(dt, me, ease, k) {
     eye.far = 8.5;
     eye.y = 3.2;
   } else {
-    const back = isHeld('down') && ahead(me) < -4 ? Math.PI : 0;
+    // It looks back once you reverse in earnest, and doesn't change its mind at every bump.
+    eye.back = isHeld('down') && ahead(me) < (eye.back ? -1 : -4);
+    const back = eye.back ? Math.PI : 0;
     const off = Math.atan2(Math.sin(me.angle + back - eye.turn), Math.cos(me.angle + back - eye.turn));
-    eye.turn += off * (1 - Math.exp(-(back ? 3 : 4.5) * dt));
+    eye.turn += clamp(off * (1 - Math.exp(-(back ? 3 : 4.5) * dt)), -SWING * dt, SWING * dt);
     eye.far = ease(eye.far, [7.2, 11, 5.4][view] + fast * 0.05, 4);
     eye.y = ease(eye.y, [2.9, 7, 1.9][view] + Math.max(0, me.y) * 0.6 + fast * 0.012, 4);
   }
-  let far = eye.far;
   const { x: cx, z: cz } = moves.at(me, k);
-  for (let d = 2; d < eye.far; d += 0.5) {
-    const t = tileAt(race.city, cx - Math.cos(eye.turn) * (d + 0.7), cz - Math.sin(eye.turn) * (d + 0.7));
-    if (t === BUILDING) {
-      far = Math.max(2.4, d - 0.3);
-      break;
-    }
-  }
-  eye.room = Math.min(far, ease(eye.room ?? far, far, 6));
+  const far = roomBehind(cx, cz, eye.turn, eye.far);
+  eye.room = ease(eye.room, far, far < eye.room ? 16 : 5);
   camera.position.set(cx - Math.cos(eye.turn) * eye.room, eye.y + (eye.far - eye.room) * 0.35, cz - Math.sin(eye.turn) * eye.room);
   camera.lookAt(cx + Math.cos(eye.turn) * 5, 1.1 + Math.max(-1, me.y) * 0.8, cz + Math.sin(eye.turn) * 5);
   const fov = 62 + (calm() ? 0 : clamp(fast - 14, 0, 26) * 0.6 + (race.perks.turbo ? 8 : 0));
@@ -610,11 +625,45 @@ function followCar(dt, me, ease, k) {
     camera.fov = ease(camera.fov, fov, 4);
     camera.updateProjectionMatrix();
   }
-  const mx = cx + Math.cos(eye.turn) * 34;
-  const mz = cz + Math.sin(eye.turn) * 34;
-  sun.position.set(mx - 40, 78, mz + 34);
-  sun.target.position.set(mx, 0, mz);
+  lightAt(cx + Math.cos(eye.turn) * 34, cz + Math.sin(eye.turn) * 34);
+  keepInView(me, { x: cx, z: cz });
+}
+
+function lightAt(x, z) {
+  sun.position.set(x - 40, 78, z + 34);
+  sun.target.position.set(x, 0, z);
   sky.position.copy(camera.position);
+}
+
+// How far back the camera can stand without being in a house. It also feels to both sides, so that a corner that is about to
+// come between camera and car draws the camera in gently beforehand, and not at a stroke.
+const SWING = 3.4; // radians a second: the fastest it swings round
+const FEELERS = [0, -0.12, 0.12, -0.25, 0.25, -0.4, 0.4, -0.55, 0.55];
+function roomBehind(x, z, turn, far) {
+  let room = far;
+  for (const aside of FEELERS) {
+    const cos = Math.cos(turn + aside);
+    const sin = Math.sin(turn + aside);
+    const blocked = d => tileAt(race.city, x - cos * (d + 0.7), z - sin * (d + 0.7)) === BUILDING;
+    const more = Math.abs(aside) * 9;
+    for (let d = 1.5; d + more < room; d += 0.5)
+      if (blocked(d)) {
+        let free = d - 0.5;
+        for (let step = 0.25; step > 0.02; step /= 2) if (!blocked(free + step)) free += step;
+        room = free + more;
+      }
+  }
+  return Math.max(2.4, room);
+}
+
+// Tells the see-through materials (town.js) where the car is that has to stay in view, and how much of it lies towards the camera.
+function keepInView(car, at = car) {
+  const { long, wide } = CARS[car.kind];
+  camera.updateMatrixWorld();
+  inView.at.value.set(at.x, 0.8 + Math.max(0, car.y), at.z).applyMatrix4(camera.matrixWorldInverse);
+  const look = Math.atan2(at.z - camera.position.z, at.x - camera.position.x) - car.angle;
+  // Your own car is never see-through, so what touches it may thin out as well.
+  inView.near.value = car.kind === 'coupe' ? 0.5 : (Math.abs(Math.cos(look)) * long + Math.abs(Math.sin(look)) * wide) / 2 + 0.3;
 }
 
 // Broken things fly off as one, turning as they go, and stay where they come to rest.
@@ -707,19 +756,24 @@ function draw(dt, rest = 0) {
   formPad();
   const { me } = race;
   const going = state === 'playing';
+  const moving = going || stillMoving();
   const k = going ? clamp((left + rest * STEP) / TICK, 0, 1) : 1;
   const ease = (a, b, k) => THREE.MathUtils.damp(a, b, k, dt);
   document.body.classList.toggle('playing', going);
   document.body.classList.toggle('hurt', me.hp < me.tune.hp * 0.35);
-  drawCars(dt, k, going, ease);
-  followCar(dt, me, ease, k);
-  drawPeople(dt, race, camera.position, going, k);
-  flyLitter(dt, going);
+  passHome(dt);
+  if (lastScene && state !== 'title') lookLast(dt);
+  else followCar(dt, me, ease, k);
+  drawCars(dt, k, moving, ease);
+  const nearCar = p => home.cars.some(c => Math.hypot(c.x - p.x, c.z - p.z) < 6);
+  drawPeople(dt, home ? { ...race, people: race.people.filter(p => !nearCar(p)) } : race, camera.position, moving, k);
+  flyLitter(dt, moving);
   drawBlood();
   drawBarrels();
-  drawSparks(dt, going);
-  const gate = crossing(race.city, race.path[me.next]);
-  gateView.visible = going;
+  drawSparks(dt, moving);
+  const finished = lastScene?.how === 'laps'; // the finish stays lit behind you
+  const gate = crossing(race.city, race.path[finished ? 0 : me.next]);
+  gateView.visible = going || finished;
   gateView.position.set(gate.x, 0, gate.z);
   if (going) pointer_(gate, dt);
   dials(going);

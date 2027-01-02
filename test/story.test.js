@@ -30,6 +30,18 @@ test('a form before and after each race, in order, then two endings', () => {
   assert.deepEqual(S.newFile(), { read: [], due: [], ending: null });
 });
 
+test('what Space does after a race: the next one, the claims file, or the same race again', () => {
+  const due = file({ due: ['a6', 'a7'] });
+  const none = file({ read: ['a7'] });
+  const early = file({ due: ['a6'] });
+  assert.equal(S.spaceDoes(due, { first: true, last: false }), 'nextRace');
+  assert.equal(S.spaceDoes(early, { first: true, last: false }), 'nextRace');
+  assert.equal(S.spaceDoes(due, { first: false, last: true }), 'toFile');
+  assert.equal(S.spaceDoes(none, { first: false, last: true }), 'again');
+  assert.equal(S.spaceDoes(early, { first: false, last: true }), 'again');
+  assert.equal(S.spaceDoes(due, { first: false, last: false }), 'again');
+});
+
 test('a new career reads one form before the first race, and none the second time', () => {
   const f = file();
   assert.deepEqual(S.waiting(f, 0), ['b0']);

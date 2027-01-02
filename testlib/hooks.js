@@ -57,8 +57,16 @@ window.T = {
       () => show('title'),
     );
   },
+  // The last moment before the page, and the way home after the choice.
+  get last() {
+    return lastScene;
+  },
+  get home() {
+    return home;
+  },
+  since: () => sinceEnd(),
   get form() {
-    return state === 'form' ? pile[sheet] : null;
+    return state === 'form' && !home?.playing ? pile[sheet] : null;
   },
   // Plays by itself: along the track, turning aside for whoever is in front.
   auto(seconds, hunt = true) {

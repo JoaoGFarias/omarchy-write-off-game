@@ -15,6 +15,7 @@
 | `src/story.js` | Which claim form comes when, and the two endings |
 | `src/town.js`, `cars.js`, `people.js` | The picture of the city, the cars with their dents, the crowd |
 | `src/game.js` | The race on screen: camera, sound, dials, map, garage |
+| `src/last.js` | The last moment of a race before its page, and the way home after the choice |
 | `src/forms.js` | The claim forms on screen |
 | `src/words.js` | All texts of this game |
 | `src/page.html` | The page and its styles |
@@ -34,6 +35,10 @@ The rules (`city`, `motor`, `crowd`, `race`, `league`, `story`) draw nothing and
 | `effects.js` | Glow, music and slow motion |
 | `loop.js` | Screens, rounds and the loop: keys, then the game's steps, then the picture |
 | `log.js`, `words.js` | The log, and the texts every game shares |
+
+## Camera
+
+`followCar` in `src/game.js` stays behind the car. `roomBehind` feels for houses, to both sides as well, so that the camera draws in before a corner comes between. Everything else that may stand in the way uses a material from `seeThrough` in `src/town.js`: points between camera and car, or right before the lens, are left out in a grid of dots. A new thing in the street needs such a material too. Your own car has materials of its own, which stay whole.
 
 ## State and saves
 

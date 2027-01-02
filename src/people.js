@@ -16,7 +16,7 @@ const GREY_ = new THREE.Color('#ececec');
 const GORE = [mix(PALETTE.red, '#8a0008', 0.75), mix(PALETTE.green, '#2c8a10', 0.5)];
 function readyPeople() {
   const many = (geometry, n) => {
-    const m = new THREE.InstancedMesh(geometry, std('#ffffff', { roughness: 0.85 }), n);
+    const m = new THREE.InstancedMesh(geometry, seeThrough(std('#ffffff', { roughness: 0.85 })), n);
     m.frustumCulled = false;
     m.castShadow = true;
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);

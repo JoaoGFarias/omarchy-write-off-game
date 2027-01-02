@@ -111,18 +111,26 @@ function signForm(ending) {
   keepCareer();
   log('info', 'signed', ending);
   garage();
-  pile = browsing
-    ? drawer(own.file, own.open)
-    : [...pile.slice(0, sheet + 1), ending, ...pile.slice(sheet + 1).filter(id => !ENDINGS.includes(id))];
-  sheet = pile.indexOf(ending);
-  layForm();
+  // First what the choice leads to, then the form about it.
+  goHome(ending, () => {
+    pile = browsing
+      ? drawer(own.file, own.open)
+      : [...pile.slice(0, sheet + 1), ending, ...pile.slice(sheet + 1).filter(id => !ENDINGS.includes(id))];
+    sheet = pile.indexOf(ending);
+    layForm();
+    $('form').firstElementChild.focus({ preventScroll: true });
+  });
 }
 
 // To the race or to the garage, past whatever is to be read first. A fixed seed is for pictures and tests of a race, so it skips the story.
 function toRace() {
   const ids = FIXED_SEED ? [] : waiting(own.file, own.at);
   const from = state;
-  if (ids.length) openForms(ids, startRound, () => show(from));
+  if (ids.length)
+    openForms(ids, startRound, () => {
+      if (from !== 'title') sayNext();
+      show(from);
+    });
   else startRound();
 }
 
@@ -163,7 +171,10 @@ addEventListener(
     const on = event.target.closest?.('button');
     const by =
       ACTIONS.left.includes(key) || ACTIONS.up.includes(key) ? -1 : ACTIONS.right.includes(key) || ACTIONS.down.includes(key) ? 1 : 0;
-    if (PAUSING.includes(key)) {
+    if (home?.playing) {
+      if (!PAUSING.includes(key) && !ACTIONS.action.includes(key) && key !== 'Enter') return;
+      if (!event.repeat) skipHome();
+    } else if (PAUSING.includes(key)) {
       if (!event.repeat) closeForms();
     } else if (ACTIONS.action.includes(key) || key === 'Enter') {
       if (on) return;
@@ -190,7 +201,7 @@ renderer.domElement.addEventListener(
       event.stopImmediatePropagation();
       _unlockSound();
       toRace();
-    }
+    } else if (state === 'form' && home?.playing && event.button === 0) skipHome();
   },
   true,
 );
@@ -202,7 +213,9 @@ function formPad() {
   formWas = state === 'form';
   formKeys();
   if (!was || !formWas) return;
-  if (fresh.includes('back') || fresh.includes('Escape')) closeForms();
+  if (home?.playing) {
+    if (['back', 'Escape', 'press'].some(key => fresh.includes(key))) skipHome();
+  } else if (fresh.includes('back') || fresh.includes('Escape')) closeForms();
   else if (fresh.includes('press') && !document.activeElement?.closest('#form button')) formSpace();
 }
 

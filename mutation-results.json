@@ -48,5 +48,15 @@
     "ignored": 0,
     "fingerprint": "0cab761cd197",
     "date": "2027-01-01"
+  },
+  "src/story.js": {
+    "changes": 92,
+    "failed": 92,
+    "endless": 0,
+    "unnoticed": 0,
+    "limits": 0,
+    "ignored": 0,
+    "fingerprint": "aa9f0d1021fe",
+    "date": "2027-01-02"
   }
 }

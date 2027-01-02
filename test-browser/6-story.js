@@ -24,7 +24,17 @@ async () => {
     T.r.count = 0;
     await wait(60);
     for (const c of T.r.cars.slice(1)) c.wreck = true;
+    await until(() => T.state !== 'playing');
+    await until(() => T.state !== 'ending' || T.since() > 0.65);
+    if (T.state === 'ending') space();
     return until(() => T.state === 'won');
+  };
+  // After the choice comes the way home, and then the form about it.
+  const wayHome = async () => {
+    const seen = !!T.home?.playing && T.form === null && getComputedStyle($('form-text')).visibility === 'hidden';
+    await until(() => T.home.t > 0.65);
+    space();
+    return seen && until(() => T.form !== null && !T.home.playing);
   };
   // A form fits the window, says all it has to, and has nothing cut off.
   const looks = () => {
@@ -118,6 +128,14 @@ async () => {
       if (!(await win())) errs.push(`race ${n} not won`);
     }
     out.last = /last|CHAMPION/i.test($('over-title').textContent);
+    out.spaceOpensFile = /claims file/.test($('again').textContent);
+    space();
+    await at('a7');
+    key('Escape');
+    await until(() => T.state === 'won');
+    out.spaceRacesAgain = /again/.test($('again').textContent);
+    T.own.file.read.pop();
+    T.own.file.due.push('a7');
     key('b', 'KeyB');
     out.choice = await at('a7');
     looks();
@@ -140,6 +158,7 @@ async () => {
     $('to-file').click();
     out.choice = await at('a7');
     $('sign-money').click();
+    out.wayHome = await wayHome();
     out.money = await at('money');
     looks();
     out.told = await until(() => /Everlaster/.test($('alert').textContent));
@@ -152,6 +171,7 @@ async () => {
     await at('a7');
     out.marked = $('sign-money').getAttribute('aria-pressed') === 'true';
     $('sign-stamp').click();
+    out.withNan = await wayHome();
     out.stamp = await at('stamp');
     looks();
     out.struck = getComputedStyle(document.querySelector('#form-top span')).textDecorationLine === 'line-through';
@@ -159,6 +179,7 @@ async () => {
     out.oneEnding = await at('a7');
     key('Escape');
     await until(() => T.state === 'title');
+    out.sceneGone = await until(() => T.home === null && T.last === null);
     out.noCredits = T.own.credits === credits;
     out.savedEnding = JSON.parse(localStorage.getItem(name('career'))).file.ending === 'stamp';
     const old = JSON.parse(localStorage.getItem(name('career')));

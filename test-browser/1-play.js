@@ -73,7 +73,16 @@ async () => {
   await until(() => T.state === 'playing');
   T.r.credits = 900;
   for (const c of T.r.cars.slice(1)) c.wreck = true;
+  // The last moment is seen first, without dials or words. A key goes on to the page, but not at once.
+  out.moment = await until(() => T.state === 'ending');
+  out.noWords = !$('over').classList.contains('show') && getComputedStyle($('hud')).visibility === 'hidden';
+  key(' ', 'Space');
+  await wait(60);
+  out.notAtOnce = T.state === 'ending' || T.since() > 0.6;
+  await until(() => T.since() > 0.65 || T.state !== 'ending');
+  key(' ', 'Space');
   out.won = await until(() => T.state === 'won');
+  out.spaceSays = /next race/.test($('again').textContent);
   out.prizeRead = $('over')
     .firstElementChild.getAttribute('aria-describedby')
     .split(' ')

@@ -40,6 +40,7 @@
   #title h1 { margin-bottom: 6px; } #title p { margin: 5px 0; } #title .row { margin: 9px 0; }
   /* The claim forms: paper in the theme's colours, two holes for the file, ruled lines, and a rubber stamp. */
   #form { --paper: color-mix(in srgb, var(--foreground) 8%, var(--background)); } #form > div { position: relative; width: min(92vw, 720px); padding: 20px 30px 14px 62px; text-align: left; border-radius: 3px; border: 1px solid var(--edge); background: radial-gradient(circle at 26px 27%, var(--background) 9px, transparent 10px), radial-gradient(circle at 26px 73%, var(--background) 9px, transparent 10px), linear-gradient(90deg, transparent 47px, color-mix(in srgb, var(--red) 55%, transparent) 47px 48px, transparent 48px), var(--paper); box-shadow: 7px 8px 0 -1px color-mix(in srgb, var(--foreground) 16%, var(--background)), 0 14px 40px color-mix(in srgb, #000 45%, transparent); }
+  #form.away { background: none; } #form.away > div { visibility: hidden; }
   #form-top { display: flex; justify-content: space-between; margin: 0 !important; padding-bottom: 5px; border-bottom: 3px double var(--edge); font-size: 15px !important; } #form-top span:first-child { font-weight: 700; letter-spacing: 1px; } #form[data-id="stamp"] #form-top span:first-child { text-decoration: line-through 3px var(--red-text); }
   #form-head { display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 66px; padding: 12px 6px 12px 0; } #form h1 { margin: 0 !important; font-size: 25px; letter-spacing: 0; color: var(--text); }
   #form-stamp { flex: none; white-space: nowrap; padding: 3px 12px; transform: rotate(-5deg); text-align: center; font-size: 20px; font-weight: 800; letter-spacing: 2px; color: var(--red-text); border: 3px solid; outline: 1px solid; outline-offset: 2px; border-radius: 5px; opacity: .92; } #form-stamp.thump { animation: thump .22s ease-in; } @keyframes thump { from { transform: rotate(-16deg) scale(2.1); opacity: 0; } } #form[data-id="stamp"] #form-stamp { font-size: 25px; }
@@ -422,6 +423,7 @@ const WORDS = {
     tooDear: 'Not enough credits',
     toGarage: 'Garage {B}',
     nextRace: 'Press {Space} for the next race',
+    toFile: 'Press {Space} to open the claims file',
     kDrive: 'Go, brake, reverse and steer',
     kHand: 'Handbrake, for sliding',
     kMend: 'Repair the car, for credits',
@@ -584,6 +586,7 @@ const WORDS = {
     tooDear: 'Créditos insuficientes',
     toGarage: 'Garagem {B}',
     nextRace: 'Pressione {Space} para a próxima corrida',
+    toFile: 'Pressione {Space} para abrir a pasta de sinistros',
     kDrive: 'Acelerar, frear, dar ré e virar',
     kHand: 'Freio de mão, para derrapar',
     kMend: 'Consertar o carro, por créditos',
@@ -746,6 +749,7 @@ const WORDS = {
     tooDear: 'No hay créditos suficientes',
     toGarage: 'Garaje {B}',
     nextRace: 'Pulsa {Space} para la próxima carrera',
+    toFile: 'Pulsa {Space} para abrir la carpeta de siniestros',
     kDrive: 'Acelerar, frenar, marcha atrás y girar',
     kHand: 'Freno de mano, para derrapar',
     kMend: 'Reparar el coche, por créditos',
@@ -908,6 +912,7 @@ const WORDS = {
     tooDear: 'Pas assez de crédits',
     toGarage: 'Garage {B}',
     nextRace: 'Appuyez sur {Space} pour la course suivante',
+    toFile: 'Appuyez sur {Space} pour ouvrir le classeur des sinistres',
     kDrive: 'Accélérer, freiner, reculer et tourner',
     kHand: 'Frein à main, pour glisser',
     kMend: 'Réparer la voiture, contre des crédits',
@@ -1070,6 +1075,7 @@ const WORDS = {
     tooDear: 'Nicht genug Credits',
     toGarage: 'Garage {B}',
     nextRace: 'Drück {Space} für das nächste Rennen',
+    toFile: 'Mit {Space} die Schadensakte öffnen',
     kDrive: 'Gas, Bremse, rückwärts und lenken',
     kHand: 'Handbremse, zum Rutschen',
     kMend: 'Das Auto reparieren, für Credits',
@@ -1232,6 +1238,7 @@ const WORDS = {
     tooDear: '信用点不足',
     toGarage: '车库 {B}',
     nextRace: '按 {Space} 开始下一场比赛',
+    toFile: '按 {Space} 打开理赔档案',
     kDrive: '加速、刹车、倒车和转向',
     kHand: '手刹，用来漂移',
     kMend: '花信用点修车',
@@ -4024,6 +4031,8 @@ function markRead(file, id) {
 const waiting = (file, n) => [...file.due, ...new Set(['b0', `b${n}`])].filter(id => !file.read.includes(id));
 // The choice is there to be made. It stays open for as long as you like.
 const undecided = file => !file.ending && [...file.read, ...file.due].includes(CHOICE);
+// What Space does on the page after a race, as the key of its words. got: what settle() in league.js gave back.
+const spaceDoes = (file, got) => (got.first ? 'nextRace' : got.last && file.due.includes(CHOICE) ? 'toFile' : 'again');
 function sign(file, ending) {
   file.ending = ending;
 }
@@ -4458,6 +4467,38 @@ const place = (x, y, z, turn = 0, sx = 1, sy = sx, sz = sx) =>
   M4.compose(V3.set(x, y, z), Q4.setFromAxisAngle(UP, -turn), S3.set(sx, sy, sz));
 const std = (color, more = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, ...more });
 
+// Whatever stands between the camera and the car thins out to a fine grid of dots, and so does anything right before the lens.
+// It depends only on the place of each point, so nothing blinks when something passes through the view. Shadows stay whole.
+// at: the car, seen from the camera. near: how much of the car lies on the camera's side of that point.
+const inView = { at: { value: new THREE.Vector3(0, 0, -8) }, near: { value: 2.5 } };
+function seeThrough(material) {
+  material.onBeforeCompile = shader => {
+    shader.uniforms.carAt = inView.at;
+    shader.uniforms.carNear = inView.near;
+    shader.vertexShader = shader.vertexShader
+      .replace('void main() {', 'varying vec3 vSeen;\nvoid main() {')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvSeen = mvPosition.xyz;');
+    shader.fragmentShader = shader.fragmentShader.replace(
+      'void main() {',
+      `uniform vec3 carAt;
+      uniform float carNear;
+      varying vec3 vSeen;
+      float grid2(vec2 p) { p = floor(mod(p, 2.0)); return mod(2.0 * p.x + 3.0 * p.y, 4.0); }
+      void main() {
+        float deep = max(0.01, -vSeen.z);
+        float far = -carAt.z;
+        float front = far - carNear;
+        vec2 off = vSeen.xy * far / deep - carAt.xy;
+        float between = (1.0 - smoothstep(3.0, 5.0, length(off * vec2(0.85, 1.15)))) * clamp((front - deep) / 0.7, 0.0, 1.0);
+        float lens = clamp((min(far * 0.62, front) - deep) / (far * 0.2), 0.0, 1.0);
+        float dots = (4.0 * grid2(gl_FragCoord.xy) + grid2(gl_FragCoord.xy / 2.0) + 0.5) / 16.0;
+        if (max(between, lens) * 0.92 > dots) discard;`,
+    );
+  };
+  material.customProgramCacheKey = () => 'see-through';
+  return material;
+}
+
 // The ground, painted once: tar, kerbs, lines, crossings, grass and water.
 function groundPicture(city) {
   const tilePixels = 36;
@@ -4775,17 +4816,19 @@ function buildTown(city) {
         lamps.push([a_, 2.4, b_, 0.18, 4.8, 0.18, mix(BG, FG, 0.5)], [a_ + 0.7, 4.8, b_ + 0.7, 1.3, 0.14, 0.3, mix(BG, FG, 0.5)]);
         glows.push([a_ + 1.2, 4.65, b_ + 1.1, 0.5, 0.16, 0.5, new THREE.Color('#ffe2a0')]);
       }
-  many(new THREE.IcosahedronGeometry(1, 1), std('#ffffff', { flatShading: true }), trees);
-  many(box, std('#ffffff'), trunks);
-  many(box, std('#ffffff'), lamps);
-  many(box, new THREE.MeshBasicMaterial({ color: DARK ? '#ffffff' : '#c8b890' }), glows, false);
+  many(new THREE.IcosahedronGeometry(1, 1), seeThrough(std('#ffffff', { flatShading: true })), trees);
+  many(box, seeThrough(std('#ffffff')), trunks);
+  many(box, seeThrough(std('#ffffff')), lamps);
+  many(box, seeThrough(new THREE.MeshBasicMaterial({ color: DARK ? '#ffffff' : '#c8b890' })), glows, false);
 }
 // ---- The cars: built from slabs and wheels, and dented where they were hit -------------------------
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 const WHEEL = new THREE.CylinderGeometry(0.36, 0.36, 0.26, 16).rotateX(Math.PI / 2);
 const HUB = new THREE.CylinderGeometry(0.19, 0.19, 0.28, 8).rotateX(Math.PI / 2);
 let bits;
+let ownBits; // the same for your own car, which never thins out
 let scorched;
+let ownScorched;
 const PAINT_OF = {
   coupe: 'accent',
   runabout: 'magenta',
@@ -4797,8 +4840,9 @@ const PAINT_OF = {
 };
 
 function readyCars() {
-  scorched = std('#1b1715');
-  bits = {
+  ownScorched = std('#1b1715');
+  scorched = seeThrough(ownScorched.clone());
+  ownBits = {
     glass: std(mix(BG, PALETTE.blue, 0.25), { roughness: 0.12, metalness: 0.5 }),
     dark: std('#17181c'),
     steel: std('#9aa0ab', { roughness: 0.3, metalness: 0.7 }),
@@ -4808,6 +4852,7 @@ function readyCars() {
     lamp: new THREE.MeshBasicMaterial({ color: '#fff2c8' }),
     tail: new THREE.MeshBasicMaterial({ color: mix(PALETTE.red, '#ff0000', 0.4) }),
   };
+  bits = Object.fromEntries(Object.entries(ownBits).map(([k, m]) => [k, seeThrough(m.clone())]));
 }
 
 function carView(car) {
@@ -4817,7 +4862,11 @@ function carView(car) {
   const rest = new THREE.Group();
   const kind = car.kind;
   const own = car.kind === 'coupe';
-  const paint = std(kind === 'hearse' ? '#22232b' : mix(PALETTE[PAINT_OF[kind]], '#ffffff', 0.05), { roughness: 0.32, metalness: 0.25 });
+  const parts = own ? ownBits : bits;
+  const look = m => (own ? m : seeThrough(m));
+  const paint = look(
+    std(kind === 'hearse' ? '#22232b' : mix(PALETTE[PAINT_OF[kind]], '#ffffff', 0.05), { roughness: 0.32, metalness: 0.25 }),
+  );
   // A slab with a grid fine enough to be dented. lean: how much smaller its top is, lengthways and across.
   const slab = (group, m, x, y, z, l, h, b, lean = [1, 1], cut = 1) => {
     const box = new THREE.BoxGeometry(l, h, b, cut * 6, cut * 2, cut * 4);
@@ -4837,8 +4886,8 @@ function carView(car) {
   const wheels = [];
   const wheel = (x, s, k = 1) => {
     const wheelGroup = new THREE.Group();
-    const a = new THREE.Mesh(WHEEL, bits.dark);
-    const b = new THREE.Mesh(HUB, bits.steel);
+    const a = new THREE.Mesh(WHEEL, parts.dark);
+    const b = new THREE.Mesh(HUB, parts.steel);
     a.castShadow = true;
     wheelGroup.add(a, b);
     wheelGroup.scale.setScalar(k);
@@ -4849,20 +4898,20 @@ function carView(car) {
   for (const x of [long * 0.32, -long * 0.32]) for (const s of [-1, 1]) wheel(x, s, kind === 'lorry' ? 1.35 : own && x < 0 ? 1.15 : 1);
   if (kind === 'lorry') {
     slab(shell, paint, long / 2 - 1.05, 1.65, 0, 1.9, 2.1, wide, [0.9, 0.95]);
-    slab(rest, bits.glass, long / 2 - 0.22, 2.05, 0, 0.4, 0.8, wide * 0.84);
-    slab(rest, bits.dark, 0, 0.72, 0, long, 0.3, wide * 0.7);
+    slab(rest, parts.glass, long / 2 - 0.22, 2.05, 0, 0.4, 0.8, wide * 0.84);
+    slab(rest, parts.dark, 0, 0.72, 0, long, 0.3, wide * 0.7);
     slab(shell, paint, -1.05, 1.15, 0, long - 2.2, 0.5, wide);
     for (const x of [-3.1, -2.1, -1.1, -0.1, 0.9])
-      for (const s of [-1, 1]) slab(rest, bits.steel, x, 1.75, s * wide * 0.47, 0.12, 0.9, 0.12);
-    for (const s of [-1, 1]) slab(rest, bits.steel, long / 2 - 2.15, 2.5, s * 0.95, 0.2, 2.2, 0.2);
-    slab(rest, bits.steel, long / 2 + 0.12, 0.75, 0, 0.2, 0.6, wide * 1.05);
+      for (const s of [-1, 1]) slab(rest, parts.steel, x, 1.75, s * wide * 0.47, 0.12, 0.9, 0.12);
+    for (const s of [-1, 1]) slab(rest, parts.steel, long / 2 - 2.15, 2.5, s * 0.95, 0.2, 2.2, 0.2);
+    slab(rest, parts.steel, long / 2 + 0.12, 0.75, 0, 0.2, 0.6, wide * 1.05);
   } else if (kind === 'icecream') {
     slab(shell, paint, -0.3, 1.5, 0, long - 0.6, 1.9, wide, [0.97, 0.95]);
     slab(shell, paint, long / 2 - 0.4, 0.75, 0, 0.9, 0.7, wide * 0.95, [0.8, 0.95]);
-    slab(rest, bits.glass, long / 2 - 0.58, 1.75, 0, 0.1, 0.8, wide * 0.84);
-    slab(rest, bits.cream, -0.6, 1.85, 0, 2.2, 0.75, wide * 1.01);
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.3, 12).rotateX(Math.PI), bits.wafer);
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.5, 14, 10), bits.cream);
+    slab(rest, parts.glass, long / 2 - 0.58, 1.75, 0, 0.1, 0.8, wide * 0.84);
+    slab(rest, parts.cream, -0.6, 1.85, 0, 2.2, 0.75, wide * 1.01);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.3, 12).rotateX(Math.PI), parts.wafer);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.5, 14, 10), parts.cream);
     cone.position.set(-0.9, 3.1, 0);
     ball.position.set(-0.9, 3.85, 0);
     cone.castShadow = ball.castShadow = true;
@@ -4872,27 +4921,27 @@ function carView(car) {
     const back = kind === 'hearse';
     slab(shell, paint, 0, deck / 2 + 0.2, 0, long, deck - 0.12, wide, [0.96, 0.92]);
     if (back) {
-      slab(rest, bits.glass, -0.75, deck + 0.42, 0, long * 0.62, 0.72, wide * 0.86, [0.92, 0.84]);
+      slab(rest, parts.glass, -0.75, deck + 0.42, 0, long * 0.62, 0.72, wide * 0.86, [0.92, 0.84]);
       slab(shell, paint, -0.75, deck + 0.82, 0, long * 0.58, 0.1, wide * 0.76);
-      slab(rest, bits.wood, -1.3, deck + 0.3, 0, 2.1, 0.4, 0.75);
+      slab(rest, parts.wood, -1.3, deck + 0.3, 0, 2.1, 0.4, 0.75);
     } else {
-      slab(rest, bits.glass, -0.25, deck + 0.34, 0, long * 0.5, 0.56, wide * 0.88, [0.68, 0.8]);
+      slab(rest, parts.glass, -0.25, deck + 0.34, 0, long * 0.5, 0.56, wide * 0.88, [0.68, 0.8]);
       slab(shell, paint, -0.27, deck + 0.64, 0, long * 0.33, 0.08, wide * 0.7);
     }
-    if (kind === 'taxi') slab(rest, bits.lamp, -0.27, deck + 0.8, 0, 0.3, 0.22, 0.8);
+    if (kind === 'taxi') slab(rest, parts.lamp, -0.27, deck + 0.8, 0, 0.3, 0.22, 0.8);
     if (kind === 'racer') {
       slab(shell, paint, -long / 2 + 0.25, 1.15, 0, 0.45, 0.07, wide);
-      for (const s of [-1, 1]) slab(rest, bits.dark, -long / 2 + 0.25, 0.9, s * 0.6, 0.1, 0.5, 0.1);
+      for (const s of [-1, 1]) slab(rest, parts.dark, -long / 2 + 0.25, 0.9, s * 0.6, 0.1, 0.5, 0.1);
     }
-    if (kind === 'runabout') for (const s of [-1, 1]) slab(rest, bits.cream, 0.95, deck + 0.02, s * 0.3, 1.2, 0.05, 0.2);
+    if (kind === 'runabout') for (const s of [-1, 1]) slab(rest, parts.cream, 0.95, deck + 0.02, s * 0.3, 1.2, 0.05, 0.2);
     if (own) {
-      slab(rest, bits.dark, 1.1, deck + 0.1, 0, 0.8, 0.28, 0.6);
-      for (const s of [-0.28, 0.28]) slab(rest, bits.steel, 0, deck + 0.02, s, long * 0.94, 0.03, 0.16);
-      slab(rest, bits.steel, long / 2 + 0.14, 0.62, 0, 0.16, 0.5, wide * 0.92);
-      for (const s of [-1, 1]) slab(rest, bits.steel, -long / 2 - 0.05, 0.3, s * 0.6, 0.4, 0.14, 0.14);
+      slab(rest, parts.dark, 1.1, deck + 0.1, 0, 0.8, 0.28, 0.6);
+      for (const s of [-0.28, 0.28]) slab(rest, parts.steel, 0, deck + 0.02, s, long * 0.94, 0.03, 0.16);
+      slab(rest, parts.steel, long / 2 + 0.14, 0.62, 0, 0.16, 0.5, wide * 0.92);
+      for (const s of [-1, 1]) slab(rest, parts.steel, -long / 2 - 0.05, 0.3, s * 0.6, 0.4, 0.14, 0.14);
       model.spikes = new THREE.Group();
       for (let k = -3; k <= 3; k++) {
-        const c = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.7, 6).rotateZ(-Math.PI / 2), bits.steel);
+        const c = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.7, 6).rotateZ(-Math.PI / 2), parts.steel);
         c.position.set(long / 2 + 0.5, 0.6, k * 0.27);
         model.spikes.add(c);
       }
@@ -4900,10 +4949,10 @@ function carView(car) {
     }
   }
   for (const s of [-1, 1]) {
-    slab(rest, bits.lamp, long / 2 - 0.01, 0.68, s * wide * 0.35, 0.08, 0.2, 0.36);
-    slab(rest, bits.tail, -long / 2 + 0.01, 0.7, s * wide * 0.35, 0.08, 0.18, 0.42);
+    slab(rest, parts.lamp, long / 2 - 0.01, 0.68, s * wide * 0.35, 0.08, 0.2, 0.36);
+    slab(rest, parts.tail, -long / 2 + 0.01, 0.7, s * wide * 0.35, 0.08, 0.18, 0.42);
   }
-  slab(rest, bits.cream, -long / 2, 0.45, 0, 0.05, 0.15, 0.55);
+  slab(rest, parts.cream, -long / 2, 0.45, 0, 0.05, 0.15, 0.55);
   fuse(shell);
   fuse(rest);
   model.add(shell, rest);
@@ -4974,7 +5023,7 @@ const GREY_ = new THREE.Color('#ececec');
 const GORE = [mix(PALETTE.red, '#8a0008', 0.75), mix(PALETTE.green, '#2c8a10', 0.5)];
 function readyPeople() {
   const many = (geometry, n) => {
-    const m = new THREE.InstancedMesh(geometry, std('#ffffff', { roughness: 0.85 }), n);
+    const m = new THREE.InstancedMesh(geometry, seeThrough(std('#ffffff', { roughness: 0.85 })), n);
     m.frustumCulled = false;
     m.castShadow = true;
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -5117,6 +5166,242 @@ function drawPeople(dt, race, eyeAt, moving, k) {
 }
 
 const _figure = new THREE.Matrix4();
+// ---- The last moment: what is seen before a page with words covers it ------------------------------
+// The rules stand still by now. Here the cars only roll out, the camera looks at what decided the race, and nothing counts any more.
+const lastMoment = won => (calm() ? 1.8 : won ? 3.6 : 3);
+const STAGES = {
+  laps: { far: 7, high: 1.7, side: 0.55, orbit: 0.22, fast: 0.45 },
+  rivals: { far: 9, high: 3, side: 2.2, orbit: 0.3, fast: 1.6 },
+  streets: { far: 9, high: 4, side: 2.6, orbit: 0.12, fast: 0.8, rise: 4.5 },
+  time: { far: 6, high: 1.4, side: 0.7, orbit: 0.1, fast: 1.1, dark: 0.6 },
+  writeoff: { far: 7.5, high: 2.4, side: 0.8, orbit: 0.28, fast: 1.8, dark: 0.45 },
+  stamp: { far: 6.5, high: 1.6, side: 2.5, orbit: 0, fast: 0, rise: 0.9 },
+  money: { far: 7.5, high: 1.9, side: 0.6, orbit: 0, fast: 1.3 },
+};
+
+const DAYLIGHT = sun.intensity;
+let lastScene = null; // { how, star: what the camera looks at, turn, room, t, left, next }
+let lastWreck = null;
+let home = null; // the way home after the choice: { ending, t, long, hidden, cars, done }
+const stillMoving = () => !calm() && (state === 'ending' || (state === 'form' && !!home?.playing));
+
+// Where the camera stands best: on the side the scene asks for, or else on the one with the most room.
+function setStage(how, star) {
+  const { far, side } = STAGES[how];
+  const sides = [side, -side, side + 0.5, -side - 0.5, side + 1.1, -side - 1.1].map(a => star.angle + Math.PI + a);
+  const room = sides.map(turn => roomBehind(star.x, star.z, turn, far));
+  const turn = sides[room.findIndex(r => r === Math.max(...room))];
+  lastScene = { how, star, turn, room: Math.max(...room), t: 0, left: 0, next: 0.45 };
+  for (const p of document.querySelectorAll('.pay')) p.remove();
+  // Without motion there is one still picture: fire and sparks in the middle of their way.
+  if (calm()) drawSparks(0.3, true);
+}
+
+function clearStage() {
+  lastScene = null;
+  lastWreck = null;
+  sun.intensity = DAYLIGHT;
+}
+
+const chord = (notes, type, volume) =>
+  notes.forEach((f, k) => setTimeout(() => sound(f, k === notes.length - 1 ? 0.5 : 0.14, type, f, volume), k * 130));
+function beginLast(how) {
+  const { me } = race;
+  if (how === 'writeoff') show_({ what: 'blast', x: me.x, z: me.z });
+  setStage(how, how === 'rivals' ? (lastWreck ?? me) : me);
+  if (how === 'laps') chord(race.over.place === 1 ? [523, 659, 784, 1047] : [523, 587, 659], 'square', 0.1);
+  if (how === 'rivals') chord([392, 523, 659], 'square', 0.1);
+  if (how === 'streets') {
+    noise(2.6, 0.09, 420); // only the wind is left
+    chord([392, 494, 587], 'triangle', 0.14);
+  }
+  if (how === 'time')
+    for (const [k, f] of [150, 120, 95, 62].entries()) setTimeout(() => sound(f, 0.2, 'sawtooth', f * 0.5, 0.12), k * 260);
+}
+
+// One step of rolling out. Cars lose their pace, keep out of each other and of the walls.
+function rollOut(cars, slow, dt) {
+  for (const car of cars) {
+    if (car.lost > 0) {
+      car.y = Math.max(-1.5, car.y - 0.7 * dt);
+      continue;
+    }
+    if (car.y > 0 || car.vy > 0) {
+      car.vy -= FALL * dt;
+      car.y = Math.max(0, car.y + car.vy * dt);
+      if (!car.y) car.vy = 0;
+    }
+    const keep = Math.exp(-(car.wreck ? 1.8 : slow) * dt);
+    car.vx *= keep;
+    car.vz *= keep;
+    car.spin *= Math.exp(-2.2 * dt);
+    car.x += car.vx * dt;
+    car.z += car.vz * dt;
+    car.angle += car.spin * dt;
+    hitWalls(race.city, car);
+  }
+  cars.forEach((a, i) => {
+    for (const b of cars.slice(i + 1)) if (Math.abs(a.y - b.y) < 1.2) collide(a, b);
+  });
+}
+
+function playLast(dt) {
+  const scene_ = lastScene;
+  const { how, star } = scene_;
+  scene_.t += dt;
+  scene_.left += dt;
+  while (scene_.left >= TICK) {
+    scene_.left -= TICK;
+    if (home) drivenHome(TICK);
+    else {
+      race.time += TICK;
+      rollOut(race.cars, STAGES[how].fast, TICK);
+      for (const person of race.people) stroll(race.city, person, race.roll, TICK);
+    }
+  }
+  if (scene_.t > scene_.next && (how === 'rivals' || how === 'writeoff' || how === 'time')) {
+    scene_.next += how === 'time' ? 0.12 : 0.07;
+    const x = star.x + Math.cos(star.angle) * (how === 'time' ? 1.6 : Math.random() * 2 - 0.6);
+    const z = star.z + Math.sin(star.angle) * (how === 'time' ? 1.6 : Math.random() * 2 - 0.6);
+    spray(x, 1 + star.y, z, 1, how === 'time' || Math.random() < 0.4 ? SMOKE_TINT : FIRE_TINT, 1.6, 1.1, 0.5);
+  }
+}
+
+// The camera of the scene. It stays where it is once the page is there.
+function lookLast(dt) {
+  const { how, star } = lastScene;
+  const stage = STAGES[how];
+  if (stillMoving()) playLast(dt);
+  const t = calm() ? 0.9 : lastScene.t;
+  const turn = lastScene.turn + (calm() ? 0 : t * stage.orbit);
+  const far = stage.far + (stage.rise ?? 0) * t * 0.5;
+  const room = roomBehind(star.x, star.z, turn, far);
+  lastScene.room = Math.min(room, THREE.MathUtils.damp(lastScene.room, room, 3, dt));
+  // On the way home with Nan the camera stays behind and lets the car go.
+  const from = how === 'stamp' ? home.stand : star;
+  const high = stage.high + (stage.rise ?? 0) * t + (far - lastScene.room) * 0.35;
+  camera.position.set(from.x - Math.cos(turn) * lastScene.room, high, from.z - Math.sin(turn) * lastScene.room);
+  camera.lookAt(star.x, 0.9 + Math.max(-1, star.y) * 0.8, star.z);
+  if (camera.fov !== 50) {
+    camera.fov = 50;
+    camera.updateProjectionMatrix();
+  }
+  sun.intensity = DAYLIGHT * (1 - (stage.dark ?? 0) * Math.min(1, t / 1.5));
+  lightAt(star.x, star.z);
+  keepInView(star);
+}
+
+// ---- The way home, after the choice. Nan drives you, or somebody has waited forty years to ram you. ----
+const HOMEWARD = { stamp: 5, money: 4.4 };
+// A long street, and the side of it where neither a ramp nor a barrel stands.
+function streetHome() {
+  let best = null;
+  for (const n of Array(race.city.xs.length * race.city.ys.length).keys())
+    for (const way of [0, 1]) {
+      const m = onward(race.city, n, way);
+      if (m === -1) continue;
+      const a = crossing(race.city, n);
+      const b = crossing(race.city, m);
+      const long = b.x - a.x + b.z - a.z;
+      if (best && long <= best.long) continue;
+      const [dx, dz] = WAYS[way];
+      const inWay = [...race.ramps, ...race.barrels].find(
+        o =>
+          Math.abs((o.x - a.x) * dz - (o.z - a.z) * dx) < 4 &&
+          (o.x - a.x) * dx + (o.z - a.z) * dz > 0 &&
+          (o.x - a.x) * dx + (o.z - a.z) * dz < long,
+      );
+      const side = inWay && (inWay.z - a.z) * dx - (inWay.x - a.x) * dz > 0 ? -2 : 2;
+      best = { a, dx, dz, long, side };
+    }
+  return best;
+}
+
+function goHome(ending, done) {
+  endHome();
+  const { a, dx, dz, long, side } = streetHome();
+  const angle = Math.atan2(dz, dx);
+  const put = (kind, on, pace) =>
+    Object.assign(newCar(kind, a.x + dx * on - dz * side, a.z + dz * on + dx * side, angle), {
+      y: 0,
+      vy: 0,
+      vx: dx * pace,
+      vz: dz * pace,
+      dents: [0, 0, 0, 0],
+    });
+  const cars = ending === 'stamp' ? [put('runabout', 12, 0)] : [put('coupe', 26, 6), put('runabout', 2, 17)];
+  for (const v of views.values()) v.visible = false;
+  home = { ending, t: 0, playing: true, hidden: views, cars, done, hit: false, pace: (long - 22) / 9, dx, dz };
+  home.stand = { x: cars[0].x, z: cars[0].z };
+  views = new Map(cars.map(c => [c, carView(c)]));
+  setStage(ending, cars[0]);
+  if (calm() && ending === 'money') ramHome();
+  if (ending === 'stamp') for (const k of [0, 1]) setTimeout(() => sound(392, 0.12, 'square', 392, 0.1), 350 + k * 190);
+  $('form').classList.add('away');
+}
+
+// The bump that Nan has waited for.
+function ramHome() {
+  const [mine, nan] = home.cars;
+  home.hit = true;
+  const x = mine.x - home.dx * 2.2;
+  const z = mine.z - home.dz * 2.2;
+  const apart = (CARS[mine.kind].long + CARS[nan.kind].long) / 2;
+  if (calm()) Object.assign(nan, { x: mine.x - home.dx * apart, z: mine.z - home.dz * apart });
+  else {
+    mine.spin = 2.4;
+    shake = 0.35;
+  }
+  mine.dents = [0, 0.2, 0.9, 0.3];
+  nan.dents = [0.5, 0, 0, 0];
+  spray(x, 0.8, z, 18, SPARK_TINT, 6, 0.5, 0.1);
+  noise(0.4, 0.5, 600);
+  sound(130, 0.2, 'square', 60, 0.14);
+}
+
+function drivenHome(dt) {
+  const [first, nan] = home.cars;
+  if (home.ending === 'stamp') {
+    // She pulls away gently and keeps to her side of the street.
+    const pace = Math.min(home.t * home.pace * 0.9, home.pace * 2.4);
+    first.vx = home.dx * pace;
+    first.vz = home.dz * pace;
+  }
+  if (nan && !home.hit && Math.hypot(first.x - nan.x, first.z - nan.z) < 4.3) ramHome();
+  rollOut(home.cars, home.hit ? 1.3 : 0, dt);
+}
+
+// Called with each picture. The form follows by itself, or at once with a key.
+function passHome(dt) {
+  if (!home) return;
+  if (!['form', 'help', 'options'].includes(state)) endHome();
+  else if (home.playing && state === 'form') {
+    home.t += dt;
+    if (home.t > (calm() ? 2 : HOMEWARD[home.ending])) arriveHome();
+  }
+}
+
+function skipHome() {
+  if (home.t > 0.6) arriveHome();
+}
+
+function arriveHome() {
+  home.playing = false;
+  $('form').classList.remove('away');
+  home.done();
+}
+
+function endHome() {
+  if (!home) return;
+  for (const v of views.values()) dropCar(v);
+  views = home.hidden;
+  for (const v of views.values()) v.visible = true;
+  home = null;
+  lastScene = null;
+  $('form').classList.remove('away');
+  if (race.over) setStage(race.over.how, race.over.how === 'rivals' ? (lastWreck ?? race.me) : race.me);
+  else clearStage();
+}
 // ---- The race on screen: camera, streets, sound, dials and the garage ------------------------------
 const TICK = 1 / 60;
 const moves = smooth();
@@ -5213,9 +5498,9 @@ function build() {
   readyCars();
   readyPeople();
   props = {
-    b: many(BOX, std('#ffffff'), 5200),
-    t: many(TUBE, std('#ffffff'), 3600),
-    g: many(BOX, new THREE.MeshBasicMaterial({ color: '#ffffff' }), 700, false),
+    b: many(BOX, seeThrough(std('#ffffff')), 5200),
+    t: many(TUBE, seeThrough(std('#ffffff')), 3600),
+    g: many(BOX, seeThrough(new THREE.MeshBasicMaterial({ color: '#ffffff' })), 700, false),
   };
   blots = many(
     new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2),
@@ -5229,9 +5514,14 @@ function build() {
     700,
     false,
   );
-  puffs = many(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.85 }), 320, false);
-  ramps = many(rampShape(), std('#ffffff', { side: THREE.DoubleSide }), 90);
-  barrelViews = many(TUBE, std('#ffffff', { roughness: 0.4 }), 160 * 3);
+  puffs = many(
+    new THREE.IcosahedronGeometry(1, 0),
+    seeThrough(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.85 })),
+    320,
+    false,
+  );
+  ramps = many(rampShape(), seeThrough(std('#ffffff', { side: THREE.DoubleSide })), 90);
+  barrelViews = many(TUBE, seeThrough(std('#ffffff', { roughness: 0.4 })), 160 * 3);
   gateView = new THREE.Group();
   const flag = new THREE.MeshBasicMaterial({
     color: PALETTE.yellow,
@@ -5293,19 +5583,23 @@ function resized() {
   fitPixels();
 }
 
+function dropCar(model) {
+  scene.remove(model);
+  model.traverse(o => {
+    if (o.userData.fused) o.geometry.dispose();
+  });
+}
+
 function reset() {
+  endHome();
   race = newRace(entry(own), own, own.grade, FIXED_SEED ? 7 : 1 + Math.floor(random() * 1e9));
   if (cityOf !== EVENTS[own.at].seed) {
     buildTown(race.city);
     cityOf = EVENTS[own.at].seed;
   }
   race.sinks = edge.open ? edge.after : 0;
-  for (const v of views.values()) {
-    scene.remove(v);
-    v.traverse(o => {
-      if (o.userData.fused) o.geometry.dispose();
-    });
-  }
+  clearStage();
+  for (const v of views.values()) dropCar(v);
   views = new Map(race.cars.map(c => [c, carView(c)]));
   bodies = [];
   litter = [];
@@ -5326,6 +5620,7 @@ function reset() {
     y: 5,
     turn: race.me.angle,
     far: 9,
+    room: 9,
   });
 }
 
@@ -5461,6 +5756,7 @@ function show_(event) {
     if (!calm()) shake = Math.max(shake, 0.8 * volume);
   }
   if (event.what === 'wreck') {
+    lastWreck = race.cars.find(c => c.name === event.name);
     const text = say(event.mine ? 'wrecked' : 'outNow', { who: event.name });
     herald(text, 3);
     urge(text);
@@ -5524,12 +5820,21 @@ function finish() {
     'over-money',
     got.prize ? say('prize', { n: formatScore(got.prize), all: formatScore(own.credits) }) : say('kept', { n: formatScore(own.credits) }),
   );
-  fill($('again'), won ? 'nextRace' : 'again');
+  result = got;
+  sayNext();
   endRound(won, {
     title: say(got.last ? 'won' : won ? 'youWon' : how === 'time' ? 'timeUp' : 'writtenOff'),
     detail: sentences(lines, LANG),
   });
   quiet();
+  beginLast(how);
+}
+
+// What Space does on the end page. A fixed seed skips the forms. Once a form was read there, it does something else.
+let result = null;
+function sayNext() {
+  const key = spaceDoes(own.file, result);
+  fill($('again'), FIXED_SEED && key === 'toFile' ? 'again' : key);
 }
 
 // The clock is running, so the race waits while the player is in another window.
@@ -5692,7 +5997,7 @@ function drawCars(dt, k, going, ease) {
     if (car.wreck && !model.burnt) {
       model.burnt = true;
       model.traverse(o => {
-        if (o.isMesh) o.material = scorched;
+        if (o.isMesh) o.material = car.kind === 'coupe' ? ownScorched : scorched;
       });
     }
   }
@@ -5706,22 +6011,17 @@ function followCar(dt, me, ease, k) {
     eye.far = 8.5;
     eye.y = 3.2;
   } else {
-    const back = isHeld('down') && ahead(me) < -4 ? Math.PI : 0;
+    // It looks back once you reverse in earnest, and doesn't change its mind at every bump.
+    eye.back = isHeld('down') && ahead(me) < (eye.back ? -1 : -4);
+    const back = eye.back ? Math.PI : 0;
     const off = Math.atan2(Math.sin(me.angle + back - eye.turn), Math.cos(me.angle + back - eye.turn));
-    eye.turn += off * (1 - Math.exp(-(back ? 3 : 4.5) * dt));
+    eye.turn += clamp(off * (1 - Math.exp(-(back ? 3 : 4.5) * dt)), -SWING * dt, SWING * dt);
     eye.far = ease(eye.far, [7.2, 11, 5.4][view] + fast * 0.05, 4);
     eye.y = ease(eye.y, [2.9, 7, 1.9][view] + Math.max(0, me.y) * 0.6 + fast * 0.012, 4);
   }
-  let far = eye.far;
   const { x: cx, z: cz } = moves.at(me, k);
-  for (let d = 2; d < eye.far; d += 0.5) {
-    const t = tileAt(race.city, cx - Math.cos(eye.turn) * (d + 0.7), cz - Math.sin(eye.turn) * (d + 0.7));
-    if (t === BUILDING) {
-      far = Math.max(2.4, d - 0.3);
-      break;
-    }
-  }
-  eye.room = Math.min(far, ease(eye.room ?? far, far, 6));
+  const far = roomBehind(cx, cz, eye.turn, eye.far);
+  eye.room = ease(eye.room, far, far < eye.room ? 16 : 5);
   camera.position.set(cx - Math.cos(eye.turn) * eye.room, eye.y + (eye.far - eye.room) * 0.35, cz - Math.sin(eye.turn) * eye.room);
   camera.lookAt(cx + Math.cos(eye.turn) * 5, 1.1 + Math.max(-1, me.y) * 0.8, cz + Math.sin(eye.turn) * 5);
   const fov = 62 + (calm() ? 0 : clamp(fast - 14, 0, 26) * 0.6 + (race.perks.turbo ? 8 : 0));
@@ -5729,11 +6029,45 @@ function followCar(dt, me, ease, k) {
     camera.fov = ease(camera.fov, fov, 4);
     camera.updateProjectionMatrix();
   }
-  const mx = cx + Math.cos(eye.turn) * 34;
-  const mz = cz + Math.sin(eye.turn) * 34;
-  sun.position.set(mx - 40, 78, mz + 34);
-  sun.target.position.set(mx, 0, mz);
+  lightAt(cx + Math.cos(eye.turn) * 34, cz + Math.sin(eye.turn) * 34);
+  keepInView(me, { x: cx, z: cz });
+}
+
+function lightAt(x, z) {
+  sun.position.set(x - 40, 78, z + 34);
+  sun.target.position.set(x, 0, z);
   sky.position.copy(camera.position);
+}
+
+// How far back the camera can stand without being in a house. It also feels to both sides, so that a corner that is about to
+// come between camera and car draws the camera in gently beforehand, and not at a stroke.
+const SWING = 3.4; // radians a second: the fastest it swings round
+const FEELERS = [0, -0.12, 0.12, -0.25, 0.25, -0.4, 0.4, -0.55, 0.55];
+function roomBehind(x, z, turn, far) {
+  let room = far;
+  for (const aside of FEELERS) {
+    const cos = Math.cos(turn + aside);
+    const sin = Math.sin(turn + aside);
+    const blocked = d => tileAt(race.city, x - cos * (d + 0.7), z - sin * (d + 0.7)) === BUILDING;
+    const more = Math.abs(aside) * 9;
+    for (let d = 1.5; d + more < room; d += 0.5)
+      if (blocked(d)) {
+        let free = d - 0.5;
+        for (let step = 0.25; step > 0.02; step /= 2) if (!blocked(free + step)) free += step;
+        room = free + more;
+      }
+  }
+  return Math.max(2.4, room);
+}
+
+// Tells the see-through materials (town.js) where the car is that has to stay in view, and how much of it lies towards the camera.
+function keepInView(car, at = car) {
+  const { long, wide } = CARS[car.kind];
+  camera.updateMatrixWorld();
+  inView.at.value.set(at.x, 0.8 + Math.max(0, car.y), at.z).applyMatrix4(camera.matrixWorldInverse);
+  const look = Math.atan2(at.z - camera.position.z, at.x - camera.position.x) - car.angle;
+  // Your own car is never see-through, so what touches it may thin out as well.
+  inView.near.value = car.kind === 'coupe' ? 0.5 : (Math.abs(Math.cos(look)) * long + Math.abs(Math.sin(look)) * wide) / 2 + 0.3;
 }
 
 // Broken things fly off as one, turning as they go, and stay where they come to rest.
@@ -5826,19 +6160,24 @@ function draw(dt, rest = 0) {
   formPad();
   const { me } = race;
   const going = state === 'playing';
+  const moving = going || stillMoving();
   const k = going ? clamp((left + rest * STEP) / TICK, 0, 1) : 1;
   const ease = (a, b, k) => THREE.MathUtils.damp(a, b, k, dt);
   document.body.classList.toggle('playing', going);
   document.body.classList.toggle('hurt', me.hp < me.tune.hp * 0.35);
-  drawCars(dt, k, going, ease);
-  followCar(dt, me, ease, k);
-  drawPeople(dt, race, camera.position, going, k);
-  flyLitter(dt, going);
+  passHome(dt);
+  if (lastScene && state !== 'title') lookLast(dt);
+  else followCar(dt, me, ease, k);
+  drawCars(dt, k, moving, ease);
+  const nearCar = p => home.cars.some(c => Math.hypot(c.x - p.x, c.z - p.z) < 6);
+  drawPeople(dt, home ? { ...race, people: race.people.filter(p => !nearCar(p)) } : race, camera.position, moving, k);
+  flyLitter(dt, moving);
   drawBlood();
   drawBarrels();
-  drawSparks(dt, going);
-  const gate = crossing(race.city, race.path[me.next]);
-  gateView.visible = going;
+  drawSparks(dt, moving);
+  const finished = lastScene?.how === 'laps'; // the finish stays lit behind you
+  const gate = crossing(race.city, race.path[finished ? 0 : me.next]);
+  gateView.visible = going || finished;
   gateView.position.set(gate.x, 0, gate.z);
   if (going) pointer_(gate, dt);
   dials(going);
@@ -6207,18 +6546,26 @@ function signForm(ending) {
   keepCareer();
   log('info', 'signed', ending);
   garage();
-  pile = browsing
-    ? drawer(own.file, own.open)
-    : [...pile.slice(0, sheet + 1), ending, ...pile.slice(sheet + 1).filter(id => !ENDINGS.includes(id))];
-  sheet = pile.indexOf(ending);
-  layForm();
+  // First what the choice leads to, then the form about it.
+  goHome(ending, () => {
+    pile = browsing
+      ? drawer(own.file, own.open)
+      : [...pile.slice(0, sheet + 1), ending, ...pile.slice(sheet + 1).filter(id => !ENDINGS.includes(id))];
+    sheet = pile.indexOf(ending);
+    layForm();
+    $('form').firstElementChild.focus({ preventScroll: true });
+  });
 }
 
 // To the race or to the garage, past whatever is to be read first. A fixed seed is for pictures and tests of a race, so it skips the story.
 function toRace() {
   const ids = FIXED_SEED ? [] : waiting(own.file, own.at);
   const from = state;
-  if (ids.length) openForms(ids, startRound, () => show(from));
+  if (ids.length)
+    openForms(ids, startRound, () => {
+      if (from !== 'title') sayNext();
+      show(from);
+    });
   else startRound();
 }
 
@@ -6259,7 +6606,10 @@ addEventListener(
     const on = event.target.closest?.('button');
     const by =
       ACTIONS.left.includes(key) || ACTIONS.up.includes(key) ? -1 : ACTIONS.right.includes(key) || ACTIONS.down.includes(key) ? 1 : 0;
-    if (PAUSING.includes(key)) {
+    if (home?.playing) {
+      if (!PAUSING.includes(key) && !ACTIONS.action.includes(key) && key !== 'Enter') return;
+      if (!event.repeat) skipHome();
+    } else if (PAUSING.includes(key)) {
       if (!event.repeat) closeForms();
     } else if (ACTIONS.action.includes(key) || key === 'Enter') {
       if (on) return;
@@ -6286,7 +6636,7 @@ renderer.domElement.addEventListener(
       event.stopImmediatePropagation();
       _unlockSound();
       toRace();
-    }
+    } else if (state === 'form' && home?.playing && event.button === 0) skipHome();
   },
   true,
 );
@@ -6298,7 +6648,9 @@ function formPad() {
   formWas = state === 'form';
   formKeys();
   if (!was || !formWas) return;
-  if (fresh.includes('back') || fresh.includes('Escape')) closeForms();
+  if (home?.playing) {
+    if (['back', 'Escape', 'press'].some(key => fresh.includes(key))) skipHome();
+  } else if (fresh.includes('back') || fresh.includes('Escape')) closeForms();
   else if (fresh.includes('press') && !document.activeElement?.closest('#form button')) formSpace();
 }
 
@@ -6349,7 +6701,26 @@ function endRound(won, { title, detail } = {}) {
   $('over-best').textContent = isBest ? say('newBest') : '';
   log('info', 'ended', { won, title, score });
   _keepLog();
-  show(won ? 'won' : 'over');
+  _afterMoment = won ? 'won' : 'over';
+  _momentLeft = typeof lastMoment === 'function' ? lastMoment(won) : 0;
+  _sinceEnd = 0;
+  show(_momentLeft > 0 ? 'ending' : _afterMoment);
+}
+
+// What happened last deserves a look before the page with the words covers it. A game that wants this says for how many
+// seconds, `const lastMoment = won => (won ? 3 : 2);`, and draws it while `state` is 'ending'; sinceEnd() counts up from 0.
+// Everything is saved by then. Any of the main keys goes on to the page.
+let _momentLeft = 0;
+let _sinceEnd = 0;
+let _afterMoment = 'over';
+const sinceEnd = () => _sinceEnd;
+
+function _holdMoment(dt) {
+  _sinceEnd += dt;
+  _momentLeft -= dt;
+  // The key that ended the round may still be hammered: it does not count at once.
+  const skip = _sinceEnd > 0.6 && (wasPressed('action') || wasPressed('pause') || wasClicked(0));
+  if (_momentLeft <= 0 || skip) show(_afterMoment);
 }
 
 for (const line of document.querySelectorAll('.leave')) line.hidden = !canLeave();
@@ -6387,7 +6758,8 @@ function _frame(dt) {
     _muted = !_muted;
     saved.set('muted', _muted);
   }
-  if (state === 'help') {
+  if (state === 'ending') _holdMoment(dt);
+  else if (state === 'help') {
     const way = (_pressed.has('ArrowDown') ? 1 : 0) - (_pressed.has('ArrowUp') ? 1 : 0);
     if (way && $('help').scrollHeight > $('help').clientHeight + 1)
       $('help').scrollBy(0, way * 100); // more than fits: these keys read on

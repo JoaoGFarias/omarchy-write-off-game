@@ -32,6 +32,38 @@ const place = (x, y, z, turn = 0, sx = 1, sy = sx, sz = sx) =>
   M4.compose(V3.set(x, y, z), Q4.setFromAxisAngle(UP, -turn), S3.set(sx, sy, sz));
 const std = (color, more = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, ...more });
 
+// Whatever stands between the camera and the car thins out to a fine grid of dots, and so does anything right before the lens.
+// It depends only on the place of each point, so nothing blinks when something passes through the view. Shadows stay whole.
+// at: the car, seen from the camera. near: how much of the car lies on the camera's side of that point.
+const inView = { at: { value: new THREE.Vector3(0, 0, -8) }, near: { value: 2.5 } };
+function seeThrough(material) {
+  material.onBeforeCompile = shader => {
+    shader.uniforms.carAt = inView.at;
+    shader.uniforms.carNear = inView.near;
+    shader.vertexShader = shader.vertexShader
+      .replace('void main() {', 'varying vec3 vSeen;\nvoid main() {')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvSeen = mvPosition.xyz;');
+    shader.fragmentShader = shader.fragmentShader.replace(
+      'void main() {',
+      `uniform vec3 carAt;
+      uniform float carNear;
+      varying vec3 vSeen;
+      float grid2(vec2 p) { p = floor(mod(p, 2.0)); return mod(2.0 * p.x + 3.0 * p.y, 4.0); }
+      void main() {
+        float deep = max(0.01, -vSeen.z);
+        float far = -carAt.z;
+        float front = far - carNear;
+        vec2 off = vSeen.xy * far / deep - carAt.xy;
+        float between = (1.0 - smoothstep(3.0, 5.0, length(off * vec2(0.85, 1.15)))) * clamp((front - deep) / 0.7, 0.0, 1.0);
+        float lens = clamp((min(far * 0.62, front) - deep) / (far * 0.2), 0.0, 1.0);
+        float dots = (4.0 * grid2(gl_FragCoord.xy) + grid2(gl_FragCoord.xy / 2.0) + 0.5) / 16.0;
+        if (max(between, lens) * 0.92 > dots) discard;`,
+    );
+  };
+  material.customProgramCacheKey = () => 'see-through';
+  return material;
+}
+
 // The ground, painted once: tar, kerbs, lines, crossings, grass and water.
 function groundPicture(city) {
   const tilePixels = 36;
@@ -349,8 +381,8 @@ function buildTown(city) {
         lamps.push([a_, 2.4, b_, 0.18, 4.8, 0.18, mix(BG, FG, 0.5)], [a_ + 0.7, 4.8, b_ + 0.7, 1.3, 0.14, 0.3, mix(BG, FG, 0.5)]);
         glows.push([a_ + 1.2, 4.65, b_ + 1.1, 0.5, 0.16, 0.5, new THREE.Color('#ffe2a0')]);
       }
-  many(new THREE.IcosahedronGeometry(1, 1), std('#ffffff', { flatShading: true }), trees);
-  many(box, std('#ffffff'), trunks);
-  many(box, std('#ffffff'), lamps);
-  many(box, new THREE.MeshBasicMaterial({ color: DARK ? '#ffffff' : '#c8b890' }), glows, false);
+  many(new THREE.IcosahedronGeometry(1, 1), seeThrough(std('#ffffff', { flatShading: true })), trees);
+  many(box, seeThrough(std('#ffffff')), trunks);
+  many(box, seeThrough(std('#ffffff')), lamps);
+  many(box, seeThrough(new THREE.MeshBasicMaterial({ color: DARK ? '#ffffff' : '#c8b890' })), glows, false);
 }

@@ -34,6 +34,8 @@ export function markRead(file, id) {
 export const waiting = (file, n) => [...file.due, ...new Set(['b0', `b${n}`])].filter(id => !file.read.includes(id));
 // The choice is there to be made. It stays open for as long as you like.
 export const undecided = file => !file.ending && [...file.read, ...file.due].includes(CHOICE);
+// What Space does on the page after a race, as the key of its words. got: what settle() in league.js gave back.
+export const spaceDoes = (file, got) => (got.first ? 'nextRace' : got.last && file.due.includes(CHOICE) ? 'toFile' : 'again');
 export function sign(file, ending) {
   file.ending = ending;
 }
